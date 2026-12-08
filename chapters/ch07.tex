@@ -1,0 +1,300 @@
+\chapter{Huffman Coding}
+\label{ch:huffman-coding}
+
+\begin{prerequisites}
+Chapter~\ref{ch:source-coding-theorem} (prefix codes, code trees, the Kraft inequality, $\Ent\le\bar L<\Ent+1$).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Build a Huffman code for any list of probabilities by repeatedly merging the two smallest.
+    \item Read the codewords off the resulting tree and decode a bit stream.
+    \item Check a Huffman code with the ``sum of merged probabilities'' rule.
+    \item Explain why the merge step gives an optimal prefix code.
+    \item Say when a Huffman code is wasteful, and why blocks of symbols repair this at the price of a larger table.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: the Best Prefix Code}
+\label{sec:hu-motivation}
+
+\paragraph{The problem it solves.} In Chapter~\ref{ch:source-coding-theorem} the Shannon code gave $\bar L<\Ent+1$, but for the source $p=(0.4,\,0.3,\,0.2,\,0.1)$ it needed $2.4$ bits per symbol, worse than the plain $2$-bit code. We want, for a given list of probabilities, the prefix code with the \emph{smallest possible} average length. David Huffman found a short recipe for it as a student in 1952 \citep{huffman1952}.
+
+\paragraph{Terms.} The \emph{average length} is $\bar L=\sum_ip_i\ell_i$ as before. A code is \emph{optimal} if no other prefix code for the same probabilities has a smaller $\bar L$. A \emph{leaf} of a code tree carries a codeword; an \emph{internal node} is a branching point.
+
+\section{The Recipe}
+\label{sec:hu-recipe}
+
+\paragraph{Algorithm.}
+\begin{enumerate}
+    \item List the symbols with their probabilities.
+    \item Take the two entries of smallest probability and merge them into one new entry whose probability is their sum.
+    \item Repeat step 2 on the shortened list until only one entry, of probability $1$, is left.
+    \item Draw the merges as a tree: each merge joins two branches, one labelled $0$ and one labelled $1$. The codeword of a symbol is the string of labels from the root down to it.
+\end{enumerate}
+
+\paragraph{Worked example.} Source A has $p=(0.4,\,0.3,\,0.2,\,0.1)$ for symbols $a,b,c,d$.
+
+\begin{workedexample}[Huffman code for source A]
+Step 1: the two smallest are $d$ ($0.1$) and $c$ ($0.2$); merge to $0.3$. The list is now $a\,(0.4),\ b\,(0.3),\ \{c,d\}\,(0.3)$.
+
+Step 2: the two smallest are $b$ and $\{c,d\}$, both $0.3$; merge to $0.6$. The list is $a\,(0.4),\ \{b,c,d\}\,(0.6)$.
+
+Step 3: merge the last two to $1.0$. The tree is in \cref{fig:hu-tree}.
+
+Codewords: $a=\texttt{0}$, $b=\texttt{10}$, $d=\texttt{110}$, $c=\texttt{111}$. Average length
+\[
+  \bar L=0.4(1)+0.3(2)+0.2(3)+0.1(3)=0.4+0.6+0.6+0.3=1.9\text{ bit}.
+\]
+Compare: entropy $\Ent=1.8464$, fixed-length code $2$, Shannon code $2.4$.
+\end{workedexample}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[leaf/.style={draw,rounded corners,fill=green!10,font=\scriptsize,align=center,minimum width=1.9cm},nd/.style={draw,circle,fill=white,font=\scriptsize,inner sep=1.5pt},lbl/.style={font=\scriptsize,midway}]
+\node[nd] (r) at (0,0) {$1$};
+\node[leaf] (a) at (-3,-1.5) {$a$: \texttt{0}\\$p=0.4$};
+\node[nd] (n6) at (2.2,-1.5) {$0.6$};
+\node[leaf] (b) at (0.2,-3.0) {$b$: \texttt{10}\\$p=0.3$};
+\node[nd] (n3) at (4.2,-3.0) {$0.3$};
+\node[leaf] (d) at (2.8,-4.5) {$d$: \texttt{110}\\$p=0.1$};
+\node[leaf] (c) at (5.6,-4.5) {$c$: \texttt{111}\\$p=0.2$};
+\draw[-{Stealth[length=1.6mm]}] (r) -- node[above left,lbl] {0} (a);
+\draw[-{Stealth[length=1.6mm]}] (r) -- node[above right,lbl] {1} (n6);
+\draw[-{Stealth[length=1.6mm]}] (n6) -- node[above left,lbl] {0} (b);
+\draw[-{Stealth[length=1.6mm]}] (n6) -- node[above right,lbl] {1} (n3);
+\draw[-{Stealth[length=1.6mm]}] (n3) -- node[above left,lbl] {0} (d);
+\draw[-{Stealth[length=1.6mm]}] (n3) -- node[above right,lbl] {1} (c);
+\end{tikzpicture}
+\caption{Huffman tree for source A. Inside each internal node is the sum of the probabilities below it; these are the merged values $0.3,\,0.6,\,1$ of the worked example.}
+\label{fig:hu-tree}
+\end{figure}
+
+\begin{sanitycheck}
+Three independent checks. (i) Kraft: $2^{-1}+2^{-2}+2^{-3}+2^{-3}=1$, so the tree is full and no codeword is wasted. (ii) Bounds: $1.8464\le1.9<2.8464$. (iii) The \emph{merge-sum rule} derived in \cref{sec:hu-optimal}: $\bar L$ equals the sum of the probabilities written in the internal nodes, $0.3+0.6+1=1.9$. \emph{All three agree.} The code saves $5\%$ against the fixed-length code and wastes $1.9-1.8464=0.054$ bit per symbol against the entropy.
+\end{sanitycheck}
+
+\paragraph{Two more sources.} The weather source $(\tfrac12,\tfrac14,\tfrac18,\tfrac18)$ merges to $0.25$, $0.5$, $1$ and gives \texttt{0, 10, 110, 111}, $\bar L=1.75=\Ent$ (merge sum $0.25+0.5+1=1.75$). Source B, $p=(0.35,\,0.25,\,0.20,\,0.15,\,0.05)$, has $\Ent=2.1211$. Merging gives $0.05+0.15=0.20$, then $0.20+0.20=0.40$, then $0.25+0.35=0.60$, then $0.40+0.60=1$. Lengths are $(2,2,2,3,3)$, $\bar L=0.35\cdot2+0.25\cdot2+0.20\cdot2+0.15\cdot3+0.05\cdot3=2.20$, and the merge sum is $0.2+0.4+0.6+1=2.2$ (lab).
+
+\begin{commonmistake}
+\textbf{Ties.} When two entries have equal probability, either may be merged first, and the resulting codes can have different lengths. For $p=(0.4,0.2,0.2,0.1,0.1)$ the lab finds lengths $(2,2,2,3,3)$ with one tie-break and $(1,3,2,4,4)$ with the other. The average length is $2.2$ in both cases. \emph{Huffman codes are not unique, but their average length is.} Never say ``the'' Huffman code unless the tie-break is stated.
+\end{commonmistake}
+
+\section{Why the Recipe Is Optimal}
+\label{sec:hu-optimal}
+
+\paragraph{The problem it solves.} Merging the two smallest looks like a guess. Here is why it cannot be improved. We give the full chain of reasons and quote only the last induction step in outline.
+
+\paragraph{Fact 1: more probable symbols get no longer codewords.} Suppose $p_i>p_j$ but $\ell_i>\ell_j$. Swap the two codewords. The change in average length is
+\[
+  \bigl[p_i\ell_j+p_j\ell_i\bigr]-\bigl[p_i\ell_i+p_j\ell_j\bigr]=(p_i-p_j)(\ell_j-\ell_i)<0,
+\]
+because $p_i-p_j>0$ and $\ell_j-\ell_i<0$. So the swap makes the code shorter, and an optimal code has $p_i>p_j\Rightarrow\ell_i\le\ell_j$.
+
+\paragraph{Fact 2: the two least probable symbols can be given the same, longest length, as siblings.} In an optimal tree the longest codeword has a sibling leaf (otherwise its parent has one child, and moving the codeword up one level shortens the code). By Fact 1, the sibling of a longest codeword has the same length, and the two least probable symbols may be placed there.
+
+\paragraph{Fact 3: the merge-sum rule.} Let symbols $x$ and $y$ be the two least probable, siblings at depth $\ell$. Replace them by one symbol $z$ with $p_z=p_x+p_y$, and let the new code give $z$ the shared parent of $x$ and $y$, of length $\ell-1$. The reduced code $C'$ has
+\begin{align*}
+  \bar L(C)&=\sum_{i\ne x,y}p_i\ell_i+(p_x+p_y)\,\ell\\
+  \bar L(C')&=\sum_{i\ne x,y}p_i\ell_i+(p_x+p_y)(\ell-1).
+\end{align*}
+Subtracting,
+\begin{equation}
+  \bar L(C)=\bar L(C')+p_x+p_y.
+  \label{eq:hu-merge}
+\end{equation}
+The extra cost is the same whatever the rest of the code looks like. So making $C$ as short as possible is the same as making $C'$ as short as possible. That is the same problem with one symbol fewer, and the recipe solves it in the same way.
+
+\paragraph{Conclusion (outline).} By induction on the number of symbols: two symbols need one bit each, which is optimal; if the recipe is optimal for $M-1$ symbols, \cref{eq:hu-merge} shows it is optimal for $M$. We have given the three facts; writing the induction out in full is routine and is in \citet{cover2006}.
+
+\paragraph{Merge-sum rule.} Applying \cref{eq:hu-merge} at every merge until one symbol of length $0$ and probability $1$ is left (whose $\bar L=0$) gives
+\begin{equation}
+  \bar L=\text{sum of the probabilities of all internal nodes.}
+  \label{eq:hu-mergesum}
+\end{equation}
+Each leaf of depth $\ell_i$ lies below $\ell_i$ internal nodes, and each of those nodes counts $p_i$ once, so the sum counts $p_i\ell_i$; that is the whole proof.
+
+\begin{keyresult}
+\textbf{Huffman coding.} For a given list of probabilities, repeatedly merging the two smallest entries gives a prefix code of least possible average length $\bar L$. It satisfies $\Ent\le\bar L<\Ent+1$ (it is at least as good as the Shannon code), and $\bar L$ equals the sum of the internal-node probabilities.
+\end{keyresult}
+
+\begin{chemlens}
+Building the tree from the leaves up resembles condensation: the lightest droplets (smallest probabilities) coalesce first and the largest ones join last, so the rarest symbols end deepest in the tree. Where the analogy fails: droplets merge because of physical forces, whereas here the merge order is a counting rule with no energy involved.
+\end{chemlens}
+
+\section{Encoding and Decoding}
+\label{sec:hu-decode}
+
+\paragraph{Procedure.} To encode, replace each symbol by its codeword. To decode, walk the tree from the root, taking a branch for each bit; when a leaf is reached, output its symbol and return to the root. No separators are needed because it is a prefix code.
+
+\paragraph{Example.} With the code for source A, the message $abacabadcab$ is
+\[
+  \texttt{0\,10\,0\,111\,0\,10\,0\,110\,111\,0\,10}=\texttt{01001110100110111010}
+\]
+which has $20$ bits. The fixed $2$-bit code needs $2\times11=22$ bits (lab). Decoding the $20$ bits again reproduces the message.
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Huffman codes are still found inside widely used file formats: the DEFLATE method of gzip, zip and PNG, and baseline JPEG, send their code tables as part of the file. Newer compressors tend to use arithmetic-type coders (Chapter~8 introduces the idea) or their relatives called asymmetric numeral systems. Details of each format are beyond this book; a later volume goes further into how compressed media are carried over a network.
+\end{techstatus}
+
+\section{Where Huffman Coding Falls Short}
+\label{sec:hu-limits}
+
+\paragraph{The problem it solves.} Is a Huffman code always close to the entropy? No. Every codeword needs at least one bit, so $\bar L\ge1$ even for a source with tiny entropy.
+
+\paragraph{Example.} A binary source with $P(1)=0.1$ has $\Ent=0.4690$. Merging the two symbols gives $0$ and $1$ with $\bar L=1$ bit: the efficiency is $\Ent/\bar L=47\%$. Nothing can be done at the single-symbol level.
+
+\paragraph{A remedy: blocks.} Code pairs, triples, \ldots\ of symbols as one super-symbol, as in \cref{sec:sc-blocks}. Huffman on the $2^n$ blocks gives:
+
+\begin{table}[H]
+\centering
+\caption{Huffman average length per source symbol for blocks of $n$ bits, $P(1)=0.1$, $\Ent=0.4690$ (lab). The Shannon column is from Chapter~6.}
+\label{tab:hu-blocks}
+\begin{tabular}{@{}rcccccccc@{}}
+\toprule
+$n$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
+\midrule
+Huffman $L_n/n$ & $1.0000$ & $0.6450$ & $0.5327$ & $0.4926$ & $0.4802$ & $0.4702$ & $0.4743$ & $0.4758$ \\
+Shannon $L_n/n$ & $1.3000$ & $0.8000$ & $0.6333$ & $0.5509$ & -- & -- & -- & -- \\
+table size $2^n$ & $2$ & $4$ & $8$ & $16$ & $32$ & $64$ & $128$ & $256$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\textwidth,height=6cm,xlabel={block length $n$},ylabel={bits per source symbol},xmin=0.5,xmax=8.5,ymin=0.3,ymax=1.4,grid=major,grid style={gray!25},legend style={font=\scriptsize,at={(0.97,0.97)},anchor=north east}]
+\addplot[thick,mark=*,blue!70!black] coordinates {(1,1.0) (2,0.645) (3,0.5327) (4,0.4926) (5,0.4802) (6,0.4702) (7,0.4743) (8,0.4758)};
+\addplot[thick,mark=square*,red!70!black] coordinates {(1,1.3) (2,0.8) (3,0.6333) (4,0.5509)};
+\addplot[thick,dashed,green!40!black,domain=0.5:8.5] {0.469};
+\legend{Huffman,Shannon code,entropy $0.469$}
+\end{axis}
+\end{tikzpicture}
+\caption{Block coding with Huffman codes. Huffman is below the Shannon code at every $n$ and within $0.002$ bit of the entropy at $n=6$. The curve is not smooth because the lengths are whole numbers.}
+\label{fig:hu-blocks}
+\end{figure}
+
+\begin{sanitycheck}
+Each Huffman entry is at most the Shannon entry in the same column ($0.6450\le0.8000$, and so on) because Huffman is optimal. Each is at least $\Ent=0.4690$ as the source coding theorem demands. At $n=6$ the excess is $0.4702-0.4690=0.0012$ bit, which is $0.3\%$. \emph{Agreed on both counts.}
+\end{sanitycheck}
+
+\paragraph{The price.} At $n=6$ the table has $64$ entries; at $n=20$ it has over a million. Arithmetic coding (Chapter~8) reaches the same efficiency without a table. A known bound, quoted without proof, says the excess of a single-symbol Huffman code over the entropy is at most $p_{\max}+0.086$ bit, where $p_{\max}$ is the largest probability; so Huffman is nearly perfect when no symbol dominates, and poor when one does.
+
+\begin{commonmistake}
+\textbf{Assuming that Huffman always reaches the entropy.} It does only when every $p_i$ is a power of $\tfrac12$ (as with the weather source). Otherwise some loss remains, and it is largest for very skewed sources.
+\end{commonmistake}
+
+\section{A Short Computer Lab}
+\label{sec:hu-lab}
+
+\lstinputlisting[caption={Huffman codes with a heap: merges, round trip, ties and blocks.},label={lst:hu-lab}]{code/ch07_huffman.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+weather: H = 1.7500
+  merge {R} (0.125) + {T} (0.125) -> 0.25
+  merge {C} (0.25) + {R,T} (0.25) -> 0.5
+  merge {S} (0.5) + {C,R,T} (0.5) -> 1
+  S: p = 0.5    code 0     length 1
+  C: p = 0.25   code 10    length 2
+  R: p = 0.125  code 110   length 3
+  T: p = 0.125  code 111   length 3
+  average length L = 1.7500; H <= L < H+1: True
+source A: H = 1.8464
+  merge {d} (0.1) + {c} (0.2) -> 0.3
+  merge {b} (0.3) + {d,c} (0.3) -> 0.6
+  merge {a} (0.4) + {b,d,c} (0.6) -> 1
+  a: p = 0.4    code 0     length 1
+  b: p = 0.3    code 10    length 2
+  c: p = 0.2    code 111   length 3
+  d: p = 0.1    code 110   length 3
+  average length L = 1.9000; H <= L < H+1: True
+  Shannon code (Chapter 6) would need 2.4000; fixed code 2.0000
+source B: H = 2.1211
+  merge {z} (0.05) + {y} (0.15) -> 0.2
+  merge {x} (0.2) + {z,y} (0.2) -> 0.4
+  merge {w} (0.25) + {v} (0.35) -> 0.6
+  merge {x,z,y} (0.4) + {w,v} (0.6) -> 1
+  v: p = 0.35   code 11    length 2
+  w: p = 0.25   code 10    length 2
+  x: p = 0.2    code 00    length 2
+  y: p = 0.15   code 011   length 3
+  z: p = 0.05   code 010   length 3
+  average length L = 2.2000; H <= L < H+1: True
+message abacabadcab -> 01001110100110111010 (20 bits) -> abacabadcab; round trip ok: True; fixed 2-bit code: 22 bits
+ties, merged_first=False: lengths [2, 2, 2, 3, 3], L = 2.2000
+ties, merged_first=True: lengths [1, 3, 2, 4, 4], L = 2.2000
+blocks of n symbols, P(1) = 0.1, H = 0.4690
+n   Huffman L_n/n   Shannon L_n/n (Ch. 6)
+1   1.0000          1.3000
+2   0.6450          0.8000
+3   0.5327          0.6333
+4   0.4926          0.5509
+5   0.4802            -
+6   0.4702            -
+7   0.4743            -
+8   0.4758            -
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Huffman recipe: merge the two smallest probabilities until one remains; read codewords off the tree.
+    \item It gives an optimal prefix code: $\bar L(C)=\bar L(C')+p_x+p_y$ at each merge.
+    \item Check: $\bar L$ equals the sum of the internal-node probabilities, and the Kraft sum is $1$.
+    \item $\Ent\le\bar L<\Ent+1$; equality $\bar L=\Ent$ only if all $p_i=2^{-\ell_i}$.
+    \item Ties give different codes with the same $\bar L$.
+    \item Poor for skewed sources at one symbol per codeword; blocks repair this but need $2^n$ table entries.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Build a Huffman code for $p=(0.5,\,0.25,\,0.125,\,0.125)$ and verify $\bar L=\Ent$.
+
+\exercise[Warm-up] Eight equally likely symbols: what are the Huffman lengths and $\bar L$?
+
+\exercise[Calculation] Find the Huffman code lengths, $\bar L$ and $\Ent$ for $p=(0.6,\,0.2,\,0.1,\,0.1)$. Check $\bar L$ with the merge-sum rule.
+
+\exercise[Calculation] Three equally likely symbols: find the Huffman lengths, $\bar L$ and the efficiency $\Ent/\bar L$.
+
+\exercise[Calculation] For $p=(0.3,\,0.3,\,0.2,\,0.1,\,0.1)$ find $\bar L$ and $\Ent$.
+
+\exercise[Calculation] Using the code of source A ($a=\texttt{0}$, $b=\texttt{10}$, $c=\texttt{111}$, $d=\texttt{110}$), encode $abcadb$ and decode $\texttt{010111011010}$.
+
+\exercise[Calculation] A binary source has $P(1)=0.1$. State the efficiency of the single-symbol Huffman code and of the block-of-$2$ Huffman code (use \cref{tab:hu-blocks}).
+
+\exercise[Concept] Why is the Kraft sum of a Huffman code always exactly $1$?
+
+\exercise[Concept] Why can no single-symbol prefix code give fewer than one bit per symbol, however skewed the source?
+
+\exercise[Lab] Change the weather lab to $p=(0.5,\,0.3,\,0.1,\,0.05,\,0.05)$. What are $\bar L$ and $\Ent$?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{7.1:} Merges $0.125+0.125=0.25$, $0.25+0.25=0.5$, $0.5+0.5=1$: lengths $1,2,3,3$; $\bar L=0.5+0.5+0.375+0.375=1.75=\Ent$.
+
+\textbf{7.2:} Every merge combines two equal entries and the tree is perfectly balanced: all lengths $3$, $\bar L=3=\Ent$.
+
+\textbf{7.3:} Merges $0.1+0.1=0.2$, then $0.2+0.2=0.4$, then $0.6+0.4=1$. Lengths $(1,2,3,3)$, $\bar L=0.6+0.4+0.3+0.3=1.6$; merge sum $0.2+0.4+1=1.6$. $\Ent=1.5710$.
+
+\textbf{7.4:} Merge two symbols to $\tfrac23$, then merge with the third. Lengths $(1,2,2)$, $\bar L=\tfrac13+\tfrac23+\tfrac23=\tfrac53=1.6667$. $\Ent=\log_23=1.5850$, efficiency $0.951$.
+
+\textbf{7.5:} $\bar L=2.2$ (lengths $2,2,2,3,3$) and $\Ent=2.1710$. Merge sum: $0.2+0.4+0.6+1=2.2$.
+
+\textbf{7.6:} $abcadb\to\texttt{0\,10\,111\,0\,110\,10}=\texttt{010111011010}$ (12 bits). The given string decodes as $\texttt{0\,10\,111\,0\,110\,10}$, that is $abcadb$ again.
+
+\textbf{7.7:} Single symbol: $0.4690/1.0=47\%$. Pairs: $0.4690/0.6450=72.7\%$.
+
+\textbf{7.8:} A Huffman tree is built by merging, so every internal node has exactly two children and no branch is left unused; a full binary tree has $\sum2^{-\ell_i}=1$.
+
+\textbf{7.9:} Each symbol needs a codeword of at least one bit (the empty word cannot be told apart from ``nothing''), so $\bar L=\sum p_i\ell_i\ge\sum p_i=1$, even when $\Ent$ is much smaller.
+
+\textbf{7.10:} Merges $0.05+0.05=0.1$, $0.1+0.1=0.2$, $0.2+0.3=0.5$, $0.5+0.5=1$. Lengths $(1,2,3,4,4)$, $\bar L=0.5+0.6+0.3+0.2+0.2=1.8$, equal to the merge sum $0.1+0.2+0.5+1$. $\Ent=1.7855$, so the code is $0.0145$ bit above the entropy.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+The original method is in \citet{huffman1952}; the optimality argument, the redundancy bound and extensions are in \citet{cover2006}, and \citet{mackay2003} gives a readable treatment of Huffman, arithmetic and related coding.

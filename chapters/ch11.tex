@@ -1,0 +1,242 @@
+\chapter{Discrete Memoryless Channels}
+\label{ch:discrete-memoryless-channels}
+
+\begin{prerequisites}
+Chapter~\ref{ch:mutual-information} (mutual information $\MI XY=\Ent(Y)-\Ent(Y\mid X)$), Chapter~\ref{ch:joint-and-conditional-entropy} (joint and conditional tables, Bayes' rule), and Chapter~\ref{ch:channel-models} (BSC, BEC, Z channel).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Describe any discrete memoryless channel by a matrix and compute the output distribution for a given input distribution.
+    \item Find the backward channel $p(x\mid y)$ by Bayes' rule.
+    \item Compute $\MI XY$ from the matrix and the input distribution.
+    \item Combine channels in cascade and in parallel (extensions), and see what happens to $\MI XY$.
+    \item Recognise noiseless, useless and symmetric channels.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: One Framework for Every Channel}
+\label{sec:dm-motivation}
+
+\paragraph{The problem it solves.} Chapter~\ref{ch:channel-models} gave several channels, each with its own picture. To compare them, and to ask in Chapter~\ref{ch:channel-capacity} how much each can carry, we need one framework that holds them all and a single number, the mutual information, that measures how much the output tells about the input.
+
+\paragraph{Terms.} A \emph{discrete memoryless channel} (DMC) has a finite input alphabet $\mathcal X=\{x_1,\dots,x_{|\mathcal X|}\}$, a finite output alphabet $\mathcal Y$, and a \emph{channel matrix} $W$ whose entry in row $i$, column $j$ is $W_{ij}=p(y_j\mid x_i)$. Each row is a probability distribution, so it adds to $1$ (Chapter~\ref{ch:channel-models}). A matrix with non-negative entries and rows adding to $1$ is called \emph{stochastic}. The \emph{input distribution} $p(x)$ is chosen by the transmitter; the \emph{output distribution} $p(y)$ results.
+
+\section{Output Distribution and Backward Channel}
+\label{sec:dm-output}
+
+\paragraph{Output distribution, derived.} The receiver sees $y_j$ if some input $x_i$ was sent and the channel turned it into $y_j$. Summing over the inputs (the total probability rule of Volume~2, Chapter~16):
+\begin{equation}
+  p(y_j)=\sum_ip(x_i)\,p(y_j\mid x_i)=\sum_ip(x_i)\,W_{ij}.
+  \label{eq:dm-out}
+\end{equation}
+This is the row vector $p(x)$ multiplied by the matrix $W$.
+
+\paragraph{Numerical example.} BSC with $p=0.1$ and a source with $P(x=1)=0.1$ (a sparse source). Then $p(y=0)=0.9(0.9)+0.1(0.1)=0.82$ and $p(y=1)=0.9(0.1)+0.1(0.9)=0.18$ (lab). The output is a little less skewed than the input: the noise smears the distribution.
+
+\paragraph{Backward channel, derived.} Often the receiver wants the opposite question: given $y$, what was $x$? By the definition of conditional probability and Bayes' rule (Volume~2, Chapter~16),
+\begin{equation}
+  p(x_i\mid y_j)=\frac{p(x_i)\,p(y_j\mid x_i)}{p(y_j)}=\frac{p(x_i)\,W_{ij}}{\sum_kp(x_k)\,W_{kj}}.
+  \label{eq:dm-bayes}
+\end{equation}
+In the example: $p(x=0\mid y=0)=0.9(0.9)/0.82=0.9878$, so $p(x=1\mid y=0)=0.0122$. And $p(x=1\mid y=1)=0.1(0.9)/0.18=0.5$. A received $1$ is no better than a coin flip, because ones are rare in the source and the channel flips the zeros often enough to make as many false ones as true ones.
+
+\begin{sanitycheck}
+Each backward distribution adds to $1$: $0.9878+0.0122=1$ and $0.5+0.5=1$. The weighted average of the backward probabilities returns the prior: $0.82(0.0122)+0.18(0.5)=0.0100+0.0900=0.1000=P(x=1)$. \emph{Both agree.}
+\end{sanitycheck}
+
+\begin{commonmistake}
+\textbf{Confusing $p(y\mid x)$ with $p(x\mid y)$.} The channel matrix gives the first, and it never changes. The second depends on the input distribution too. A BSC with $p=0.1$ is right $90\%$ of the time \emph{when you know what was sent}, but a received $1$ is right only $50\%$ of the time \emph{when ones are rare}.
+\end{commonmistake}
+
+\section{Mutual Information of a Channel}
+\label{sec:dm-mi}
+
+\paragraph{The problem it solves.} How much does the output say about the input? Chapter~\ref{ch:mutual-information} defined $\MI XY$ for any pair of random variables; here the pair comes from a channel.
+
+\paragraph{Formula.} Using $\MI XY=\Ent(Y)-\Ent(Y\mid X)$ and the fact that, given $x_i$, the output has the distribution in row $i$ of $W$:
+\begin{equation}
+  \MI XY=\Ent(Y)-\sum_ip(x_i)\,\Ent(\text{row }i\text{ of }W).
+  \label{eq:dm-mi}
+\end{equation}
+The first term uses $p(y)$ from \cref{eq:dm-out}; the second is an average of row entropies.
+
+\begin{workedexample}[Four channels, one formula]
+\emph{BSC$(0.1)$, uniform input.} $p(y)=(\tfrac12,\tfrac12)$, $\Ent(Y)=1$; each row has entropy $\Hb(0.1)=0.4690$. So $\MI XY=1-0.4690=0.5310$ bit.
+
+\emph{BEC$(0.2)$, uniform input.} $p(y)=(0.4,\,0.2,\,0.4)$, so $\Ent(Y)=\Hb(0.2)+0.8\cdot1=0.7219+0.8=1.5219$ (the entropy of ``erased or not'' plus one bit if not erased). Each row $(0.8,0.2,0)$ has entropy $\Hb(0.2)=0.7219$. So $\MI XY=1.5219-0.7219=0.8$ bit, equal to $1-e$.
+
+\emph{Z channel, uniform input.} $p(y=0)=0.75$, $\Ent(Y)=\Hb(0.25)=0.8113$. The rows have entropies $0$ (for $x=0$) and $1$ (for $x=1$), average $0.5$. So $\MI XY=0.8113-0.5=0.3113$ bit.
+
+\emph{Ternary symmetric channel} (three inputs, $0.8$ on the diagonal and $0.1$ off it), uniform input: $\Ent(Y)=\log_23=1.5850$; each row $(0.8,0.1,0.1)$ has entropy $0.8(0.3219)+2(0.1)(3.3219)=0.2575+0.6644=0.9219$. So $\MI XY=1.5850-0.9219\approx0.6630$ bit (the lab's unrounded difference is $0.6630$; all values lab).
+\end{workedexample}
+
+\begin{sanitycheck}
+A channel carrying a symbol from an alphabet of $M$ symbols cannot give more than $\log_2M$ bit: $0.5310,\,0.8,\,0.3113\le1$ and $0.6630\le1.5850$. Also each is below what a noiseless channel gives for the same input distribution (a bit for the uniform binary input). The BEC loses exactly the erased fraction, which agrees with intuition: the receiver learns nothing from erased symbols and everything from the others.
+\end{sanitycheck}
+
+\section{The Mutual Information Depends on the Input}
+\label{sec:dm-input}
+
+\paragraph{The problem it solves.} The numbers above used a uniform input. A different input distribution gives a different $\MI XY$, even on the same channel. The transmitter can choose it, so we want to know how.
+
+\paragraph{The Z channel.} Let $q=P(x=1)$. Then $P(y=1)=q/2$ (a $1$ survives half the time), so $\Ent(Y)=\Hb(q/2)$, and the rows contribute $q\cdot1+(1-q)\cdot0=q$. Therefore
+\begin{equation}
+  \MI XY=\Hb\!\Bigl(\frac q2\Bigr)-q.
+  \label{eq:dm-z}
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\textwidth,height=6cm,xlabel={$q=P(x=1)$},ylabel={$\MI XY$ (bit)},xmin=0,xmax=1,ymin=0,ymax=0.4,domain=0.001:0.999,samples=100,grid=major,grid style={gray!25},legend style={font=\scriptsize,at={(0.97,0.97)},anchor=north east}]
+\addplot[thick,blue!70!black] {-(x/2)*ln(x/2)/ln(2)-(1-x/2)*ln(1-x/2)/ln(2)-x};
+\addplot[only marks,mark=*,red!70!black] coordinates {(0.1,0.1864) (0.3,0.3098) (0.4,0.3219) (0.5,0.3113) (0.7,0.2341) (0.9,0.0928)};
+\legend{\cref{eq:dm-z},lab values}
+\end{axis}
+\end{tikzpicture}
+\caption{Mutual information of the Z channel as a function of the input probability $q$. The lab values (dots) lie on the curve. The maximum is $0.3219$ bit at $q=0.4$, not at the uniform input $q=0.5$.}
+\label{fig:dm-z}
+\end{figure}
+
+\paragraph{Where is the maximum?} Differentiate \cref{eq:dm-z}. With $\frac{d}{dq}\Hb(q/2)=\tfrac12\log_2\frac{1-q/2}{q/2}$ (Chapter~\ref{ch:entropy}), set
+\[
+  \tfrac12\log_2\frac{1-q/2}{q/2}-1=0\;\Rightarrow\;\frac{1-q/2}{q/2}=4\;\Rightarrow\;q=0.4.
+\]
+Then $\MI XY=\Hb(0.2)-0.4=0.7219-0.4=0.3219$, which is $\log_2\tfrac54$. This best value over all input distributions is the \emph{capacity}, the subject of Chapter~\ref{ch:channel-capacity}.
+
+\begin{sanitycheck}
+At $q=0$ only $0$ is ever sent, so nothing is learnt: \cref{eq:dm-z} gives $\Hb(0)-0=0$. At $q=1$ only $1$ is sent: $\Hb(0.5)-1=0$. Both are right. The channel is better at carrying $0$s (always correct) than $1$s, so the best input uses more zeros: $q=0.4<0.5$.
+\end{sanitycheck}
+
+\section{Cascades and Extensions}
+\label{sec:dm-combine}
+
+\paragraph{Cascade.} Send the output of one channel $W_1$ into a second channel $W_2$. The matrices multiply: $W=W_1W_2$ (the rows of $W_1$ are distributions over the middle alphabet, and each middle symbol is then spread by $W_2$). For two BSCs with crossovers $p_1$ and $p_2$, the end-to-end bit is wrong if exactly one of the stages flips it:
+\begin{equation}
+  p=p_1(1-p_2)+(1-p_1)p_2.
+  \label{eq:dm-cascade}
+\end{equation}
+Two BSC$(0.1)$ in cascade: $p=0.1(0.9)+0.9(0.1)=0.18$, the matrix $\begin{pmatrix}0.82&0.18\\0.18&0.82\end{pmatrix}$ (lab). The mutual information with uniform input falls from $0.5310$ to $1-\Hb(0.18)=0.3199$. Each stage adds noise and the information can only fall; this is the data-processing inequality of Chapter~\ref{ch:mutual-information}, which here has a concrete illustration.
+
+\paragraph{Extensions.} Use the channel twice with a pair of inputs $(x_1,x_2)$. By the memoryless rule \cref{eq:cm-memoryless} the \emph{second extension} has the transition probability $p(y_1y_2\mid x_1x_2)=p(y_1\mid x_1)\,p(y_2\mid x_2)$. For the BSC$(0.1)$ the $4\times4$ matrix has rows such as $(0.81,\,0.09,\,0.09,\,0.01)$: both bits right ($0.9^2$), one wrong ($0.9\cdot0.1$), both wrong ($0.1^2$). With uniform pairs the lab finds $\MI{X^2}{Y^2}=1.0620=2\times0.5310$.
+
+\paragraph{Additivity, derived.} For independent inputs $X_1,X_2$ through a memoryless channel the outputs are independent, so $\Ent(Y_1Y_2)=\Ent(Y_1)+\Ent(Y_2)$ and $\Ent(Y_1Y_2\mid X_1X_2)=\Ent(Y_1\mid X_1)+\Ent(Y_2\mid X_2)$. Subtracting, $\MI{X_1X_2}{Y_1Y_2}=\MI{X_1}{Y_1}+\MI{X_2}{Y_2}$. When the inputs are \emph{not} independent, the information is smaller or equal: $\MI{X^n}{Y^n}\le\sum_i\MI{X_i}{Y_i}$ for a memoryless channel with any input distribution. This is quoted without proof; it is the step that makes the converse of Chapter~13 work.
+
+\begin{keyresult}
+\textbf{DMC facts.} $p(y)=p(x)\,W$. $\MI XY=\Ent(Y)-\sum_ip(x_i)\Ent(\text{row }i)$. A cascade multiplies matrices and cannot raise $\MI XY$. For $n$ independent inputs, $\MI{X^n}{Y^n}=\sum_i\MI{X_i}{Y_i}$; in general it is at most this sum.
+\end{keyresult}
+
+\section{Special Channels}
+\label{sec:dm-special}
+
+Three extreme cases fix the scale of what a channel can do (all values from the lab, uniform inputs).
+\begin{itemize}
+    \item \emph{Noiseless}: $W$ is the identity matrix. Each output identifies the input, $\Ent(Y\mid X)=0$ and $\MI XY=\Ent(X)=1$ bit.
+    \item \emph{Useless}: every row is the same, say $(\tfrac12,\tfrac12)$. The output does not depend on the input, $\Ent(Y\mid X)=\Ent(Y)$ and $\MI XY=0$.
+    \item \emph{Many-to-one (deterministic)}: three inputs, the first two give $y=0$ and the third gives $y=1$. There is no noise in the sense that $\Ent(Y\mid X)=0$, but the receiver cannot tell the first two inputs apart: $\MI XY=\Ent(Y)=\Hb(\tfrac13)=0.9183$ bit, well below $\log_23=1.585$.
+\end{itemize}
+A DMC is \emph{symmetric} if its rows are permutations of each other and so are its columns (the BSC and the ternary channel above are examples; the BEC and Z channel are not, in this strict sense). For symmetric channels $\Ent(Y\mid X)$ is the same for every input, and the uniform input also gives the uniform output; we show in Chapter~\ref{ch:channel-capacity} that this input is then the best.
+
+\begin{chemlens}
+A cascade of noisy channels is like passing a message down a line of people who each mishear a little: the farther it goes, the less of the original survives, and no later person can recover what an earlier one lost. Where the analogy fails: people can ask for a repeat, while a memoryless channel has no feedback in our model; Chapter~38 shows how feedback of that kind is used.
+\end{chemlens}
+
+\section{A Short Computer Lab}
+\label{sec:dm-lab}
+
+\lstinputlisting[caption={Channel matrices, output distribution, backward channel, cascade, extension and special channels.},label={lst:dm-lab}]{code/ch11_dmc.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+I(X;Y) in bit per channel use
+BSC(0.1), uniform input      : 0.5310
+BEC(0.2), uniform input      : 0.8000
+Z channel, P(x=1) = 0.5      : 0.3113
+ternary symmetric, uniform   : 0.6630
+Z channel: I(X;Y) against q = P(x=1)
+  q = 0.1   I = 0.1864
+  q = 0.3   I = 0.3098
+  q = 0.4   I = 0.3219
+  q = 0.5   I = 0.3113
+  q = 0.7   I = 0.2341
+  q = 0.9   I = 0.0928
+BSC(0.1), P(x=1) = 0.1: P(y=0) = 0.8200, P(y=1) = 0.1800
+  P(x|y=0) = [0.9878, 0.0122]
+  P(x|y=1) = [0.5000, 0.5000]
+BSC(0.1) followed by BSC(0.1):
+   0.8200  0.1800
+   0.1800  0.8200
+  equals BSC(2p(1-p)) with 2*0.1*0.9 = 0.1800
+  I after one stage = 0.5310, after two = 0.3199
+BSC(0.1), second extension (rows 00 01 10 11):
+   0.8100  0.0900  0.0900  0.0100
+   0.0900  0.8100  0.0100  0.0900
+   0.0900  0.0100  0.8100  0.0900
+   0.0100  0.0900  0.0900  0.8100
+  I over two uses (uniform pairs) = 1.0620 = 2 x 0.5310
+noiseless      : I = 1.0000
+useless        : I = 0.0000
+many-to-one    : I = 0.9183 (= H(Y) = 0.9183)
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item A DMC is a stochastic matrix $W$; $p(y)=p(x)W$, and Bayes' rule gives the backward channel.
+    \item $\MI XY=\Ent(Y)-\sum_ip(x_i)\Ent(\text{row }i)$ depends on the input distribution as well as on $W$.
+    \item Z channel: $\MI XY=\Hb(q/2)-q$, largest at $q=0.4$ (not at $q=0.5$), value $0.3219$.
+    \item A cascade multiplies matrices and loses information; two BSC$(p)$ give a BSC$(2p(1-p))$.
+    \item For independent inputs over a memoryless channel the information adds over uses.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] A BSC with $p=0.2$ has input $P(x=1)=0.3$. Find $P(y=1)$.
+
+\exercise[Calculation] For the same channel and input, find $P(x=1\mid y=1)$.
+
+\exercise[Calculation] Find $\MI XY$ for the BSC with $p=0.2$ and uniform input.
+
+\exercise[Calculation] Find $\MI XY$ for a BEC with $e=0.5$ and uniform input.
+
+\exercise[Calculation] Two BSCs, $p_1=0.2$ and $p_2=0.1$, are in cascade. Find the end-to-end crossover probability.
+
+\exercise[Calculation] Two BECs with $e_1=0.2$ and $e_2=0.2$ are in cascade. Find the end-to-end erasure probability.
+
+\exercise[Calculation] For the Z channel ($q_{\text{flip}}=\tfrac12$) with $P(x=1)=0.8$, find $\MI XY$ using \cref{eq:dm-z}.
+
+\exercise[Calculation] For the second extension of the BSC$(0.1)$ find $p(y=11\mid x=00)$ and $p(y=00\mid x=11)$.
+
+\exercise[Concept] Why does $\MI{X_1X_2}{Y_1Y_2}$ equal $2\MI XY$ for independent uniform inputs on a memoryless channel?
+
+\exercise[Lab] Verify the ternary-channel value $\MI XY=0.6630$ by hand from $\Ent(Y)$ and $\Ent(Y\mid X)$.
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{11.1:} $P(y=1)=0.3(0.8)+0.7(0.2)=0.24+0.14=0.38$.
+
+\textbf{11.2:} $P(x=1\mid y=1)=0.24/0.38=0.6316$.
+
+\textbf{11.3:} $1-\Hb(0.2)=1-0.7219=0.2781$ bit.
+
+\textbf{11.4:} $1-e=0.5$ bit.
+
+\textbf{11.5:} $p=0.2(0.9)+0.8(0.1)=0.18+0.08=0.26$.
+
+\textbf{11.6:} A bit survives both stages with probability $0.8\times0.8=0.64$, so the erasure probability is $1-0.64=0.36$.
+
+\textbf{11.7:} $\MI XY=\Hb(0.4)-0.8=0.9710-0.8=0.1710$ bit.
+
+\textbf{11.8:} $p(11\mid00)=0.1\times0.1=0.01$ and $p(00\mid11)=0.1\times0.1=0.01$.
+
+\textbf{11.9:} For independent inputs the outputs are independent and both $\Ent(Y_1Y_2)$ and $\Ent(Y_1Y_2\mid X_1X_2)$ split into sums, so the mutual information is the sum; for the same channel and the same uniform input both terms equal $\MI XY$.
+
+\textbf{11.10:} $\Ent(Y)=\log_23=1.5850$ (uniform input gives uniform output by symmetry). $\Ent(Y\mid X)=-0.8\log_20.8-2(0.1)\log_20.1=0.8(0.3219)+0.2(3.3219)=0.2575+0.6644=0.9219$. Difference $0.6631$ with these rounded terms; the lab's unrounded value is $0.6630$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Channel matrices, cascades and symmetric channels are treated in \citet{cover2006}, and in a readable way in \citet{mackay2003}. Chapter~12 maximises $\MI XY$ over the input distribution.

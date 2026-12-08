@@ -1,0 +1,324 @@
+\chapter{Noisy Channel Coding Theorem}
+\label{ch:noisy-channel-coding-theorem}
+
+\begin{prerequisites}
+Chapter~\ref{ch:source-coding-theorem} (typical sequences, the entropy of long blocks), Chapter~\ref{ch:discrete-memoryless-channels} (extensions, $\MI{X^n}{Y^n}\le\sum_i\MI{X_i}{Y_i}$) and Chapter~\ref{ch:channel-capacity} (capacity of the BSC), and Volume~2, Chapter~17 (the binomial distribution).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item State the noisy channel coding theorem and its converse.
+    \item Explain with sphere counting why the rate cannot exceed $1-\Hb(p)$ on a BSC.
+    \item Follow the random-coding argument: average error probability over random codes, the union bound, and why some code is at least as good as the average.
+    \item Use Fano's inequality to show that for $R>\ChanCap$ the error probability stays above a positive number.
+    \item State the separation theorem and compute the channel uses a source needs.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Is the Capacity Really Reachable?}
+\label{sec:nt-motivation}
+
+\paragraph{The problem it solves.} Chapter~\ref{ch:channel-capacity} defined $\ChanCap$ as the largest mutual information. Why should that number be the limit of reliable communication? Shannon's answer \citep{shannon1948} is the most surprising result in the subject: errors can be made as rare as we please, without lowering the rate, as long as the rate stays below $\ChanCap$. Before 1948 it was believed that the only way to cut errors was to cut the rate towards zero (as the repetition code of Chapter~\ref{ch:why-information-theory-is-needed} does).
+
+\paragraph{Terms.} An $(n,M)$ \emph{code} is a set of $M$ codewords, each a string of $n$ channel inputs, together with a \emph{decoder} that maps each received string to a codeword. Its \emph{rate} is $R=\tfrac1n\log_2M$ bit per channel use. The \emph{block error probability} $\Pe$ is the probability that the decoder returns a codeword other than the one sent, for a message chosen uniformly among the $M$.
+
+\begin{keyresult}
+\textbf{Noisy channel coding theorem} (Shannon, 1948). For a discrete memoryless channel of capacity $\ChanCap$:
+\begin{itemize}
+    \item \emph{Achievability.} For every rate $R<\ChanCap$ and every $\varepsilon>0$ there is a code with rate at least $R$ and $\Pe<\varepsilon$ (for $n$ large enough).
+    \item \emph{Converse.} For every $R>\ChanCap$ the error probability of any code of rate $R$ is bounded below by a positive constant, however large $n$ is.
+\end{itemize}
+We prove the achievability for the BSC and the weak converse in general; the stronger statements are quoted without proof.
+\end{keyresult}
+
+\section{Why the Limit Is the Capacity: Sphere Counting}
+\label{sec:nt-spheres}
+
+\paragraph{The idea.} On a BSC with crossover probability $p$, a codeword of length $n$ is received with about $np$ bits flipped. The received word lies in a \emph{noise sphere} around the codeword: the set of all words that differ from it in about $np$ places. Let $V$ be the number of words in such a sphere (radius $np$). To tell codewords apart, their spheres must hardly overlap. There are $2^n$ words in all, so the number of codewords is at most about $2^n/V$.
+
+\paragraph{The size of a sphere.} The number of words with exactly $k$ flips is $\binom nk$, so $V=\sum_{k\le np}\binom nk$. The standard estimate $V\le2^{n\Hb(p)}$ for $p\le\tfrac12$ is quoted without proof; the lab shows how close it is: $\tfrac1n\log_2V$ for $p=0.1$ is
+
+\begin{center}
+\begin{tabular}{@{}rcccccc@{}}
+\toprule
+$n$ & $20$ & $50$ & $100$ & $200$ & $500$ & $1000$ \\
+\midrule
+$\tfrac1n\log_2V$ & $0.3861$ & $0.4235$ & $0.4414$ & $0.4528$ & $0.4612$ & $0.4646$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+climbing towards $\Hb(0.1)=0.4690$ from below. With $V\approx2^{n\Hb(p)}$,
+\[
+  M\lesssim\frac{2^n}{2^{n\Hb(p)}}=2^{n[1-\Hb(p)]},\qquad\text{so}\qquad R=\frac{\log_2M}n\lesssim1-\Hb(p)=\ChanCap.
+\]
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\draw[thick,fill=blue!4] (0,0) circle (3.3);
+\node[font=\scriptsize] at (0,3.05) {all $2^n$ possible received words};
+\foreach \x/\y in {-1.6/1.1,0.2/1.7,1.9/0.9,-0.4/-0.1,1.3/-1.0,-1.9/-1.1,0.2/-1.9}{
+  \draw[fill=green!15] (\x,\y) circle (0.62);
+  \fill (\x,\y) circle (1.4pt);
+}
+\draw[-{Stealth}] (4.6,0.2) node[right,font=\scriptsize,align=left] {noise sphere:\\$\approx2^{n\Hb(p)}$ words\\around one codeword} -- (2.5,0.75);
+\node[font=\scriptsize,align=center,anchor=north] at (0,-3.45) {non-overlapping spheres: at most $2^n/2^{n\Hb(p)}=2^{n(1-\Hb(p))}$ codewords};
+\end{tikzpicture}
+\caption{Sphere counting on the BSC. Each dot is a codeword and its disc is the set of words it is likely to be received as. For reliable decoding the discs must not overlap, which limits the number of codewords and therefore the rate to $1-\Hb(p)$. (Not to scale; in $n$ dimensions almost all the volume of a sphere lies near its surface.)}
+\label{fig:nt-spheres}
+\end{figure}
+
+\begin{sanitycheck}
+For $p=0.1$ and $n=100$: $n\Hb(p)=46.9$, so a sphere holds about $2^{46.9}$ words, and at most $2^{100-46.9}=2^{53.1}$ codewords fit: a rate of $0.531=\ChanCap$. For $p=0$ the sphere is a single word and $R\le1$; for $p=\tfrac12$ the sphere is almost the whole space and $R\le0$. \emph{Agrees with \cref{eq:cc-bsc} at all three.}
+\end{sanitycheck}
+
+\section{The Achievability Proof for the BSC: Random Coding}
+\label{sec:nt-random}
+
+\paragraph{The problem it solves.} Sphere counting shows rates above $\ChanCap$ are impossible. It does not show rates below $\ChanCap$ are possible, because a clever packing might not exist. Shannon's idea was to avoid constructing a code at all: choose one \emph{at random} and show that on average it works.
+
+\paragraph{The random code.} Take $M=2^{nR}$ codewords, each of the $n$ bits chosen by an independent fair coin flip. The decoder is: output the codeword closest to the received word in Hamming distance. Send codeword $\mathbf c_0$; the noise flips $w$ bits, where $w$ has the binomial distribution with mean $np$.
+
+\paragraph{Derivation of the error bound.} Fix a radius $r$ of our choice. Decoding is correct unless some other codeword is at least as close to $\mathbf y$ as $\mathbf c_0$ is, and $\mathbf c_0$ is at distance $w$. Split into two cases:
+\begin{itemize}
+    \item $w>r$: too much noise. Count this as an error. Probability: $\Prob(w>r)$.
+    \item $w\le r$: an error needs another codeword $\mathbf c_j$ within distance $\le w\le r$ of $\mathbf y$. The codeword $\mathbf c_j$ is uniformly random and independent of $\mathbf y$, so the probability that it falls in the ball of radius $r$ around $\mathbf y$ is $V(r)/2^n$, where $V(r)=\sum_{k\le r}\binom nk$. There are $M-1$ other codewords; by the union bound (the probability of a union is at most the sum) the probability that at least one is in the ball is at most $(M-1)V(r)/2^n$.
+\end{itemize}
+Adding the two cases, the error probability averaged over all random codes satisfies
+\begin{equation}
+  \overline{\Pe}\le\Prob(w>r)+\frac{(M-1)\,V(r)}{2^n}.
+  \label{eq:nt-union}
+\end{equation}
+Now choose $r=n(p+\delta)$ with a small $\delta>0$.
+\begin{enumerate}
+    \item By Chebyshev's inequality, $\Prob(w>n(p+\delta))\le\dfrac{np(1-p)}{(n\delta)^2}=\dfrac{p(1-p)}{n\delta^2}\to0$ as $n\to\infty$.
+    \item With $V(r)\le2^{n\Hb(p+\delta)}$ (quoted above) and $M<2^{nR}$, the second term is below $2^{n[R+\Hb(p+\delta)-1]}$. This tends to $0$ if $R<1-\Hb(p+\delta)$.
+\end{enumerate}
+If $R<\ChanCap=1-\Hb(p)$ we can choose $\delta$ so small that $R<1-\Hb(p+\delta)$ still holds (because $\Hb$ is continuous). Then both terms tend to $0$, so $\overline{\Pe}\to0$.
+
+\paragraph{From average to one code.} If the average of a quantity over all codes is below $\varepsilon$, at least one code has the quantity below $\varepsilon$ (otherwise all would be above it and so would the average). Hence \emph{a code with rate $R$ and $\Pe<\varepsilon$ exists}. This proves achievability on the BSC (with the minimum-distance decoder replaced by the threshold rule in the proof; a minimum-distance decoder is at least as good).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.88\textwidth,height=6.6cm,xlabel={block length $n$},ylabel={bound on $\overline{\Pe}$},ymode=log,xmode=log,xmin=40,xmax=1000,ymin=1e-10,ymax=2,grid=both,grid style={gray!25},legend style={font=\scriptsize,at={(0.03,0.03)},anchor=south west},xtick={50,100,200,400,800},xticklabels={50,100,200,400,800}]
+\addplot[thick,mark=*,blue!70!black] coordinates {(50,0.077) (100,0.017) (200,0.0011) (400,5.7e-6) (800,1.9e-10)};
+\addplot[thick,mark=square*,green!40!black] coordinates {(50,0.45) (100,0.43) (200,0.36) (400,0.28) (800,0.19)};
+\addplot[thick,mark=triangle*,red!70!black] coordinates {(50,0.77) (100,0.81) (200,0.87) (400,0.94) (800,0.98)};
+\legend{$R=0.3$,$R=0.5$,$R=0.6$}
+\end{axis}
+\end{tikzpicture}
+\caption{The bound \cref{eq:nt-union}, minimised over $r$ and computed exactly (lab), for a BSC with $p=0.1$ and capacity $0.531$. Below capacity ($R=0.3$ and $0.5$) it falls as $n$ grows, fast for $R=0.3$ and slowly for $R=0.5$ which is close to $\ChanCap$; above capacity ($R=0.6$) it is useless and rises towards $1$.}
+\label{fig:nt-bound}
+\end{figure}
+
+\paragraph{Numbers (lab).}
+\begin{center}
+\begin{tabular}{@{}rccc@{}}
+\toprule
+$n$ & $R=0.3$ & $R=0.5$ & $R=0.6$ \\
+\midrule
+$50$ & $7.7\cdot10^{-2}$ & $0.45$ & $0.77$ \\
+$100$ & $1.7\cdot10^{-2}$ & $0.43$ & $0.81$ \\
+$200$ & $1.1\cdot10^{-3}$ & $0.36$ & $0.87$ \\
+$400$ & $5.7\cdot10^{-6}$ & $0.28$ & $0.94$ \\
+$800$ & $1.9\cdot10^{-10}$ & $0.19$ & $0.98$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{sanitycheck}
+Each column behaves as the theory says: below capacity ($R=0.3,\,0.5<0.531$) the bound decreases with $n$; above ($R=0.6>0.531$) it does not. At $R=0.3$ every doubling of $n$ squares roughly: $10^{-3.0}$, $10^{-5.2}$, $10^{-9.7}$ for $n=200,400,800$: the error probability falls \emph{exponentially} with $n$. At $R=0.5$ the fall is slow because the rate is within $0.03$ of capacity. \emph{All match.}
+\end{sanitycheck}
+
+\paragraph{A real random code.} The lab also draws actual random codes at rate $\tfrac13$ on a BSC with $p=0.05$ (capacity $0.7136$) and decodes by minimum distance, $3000$ trials each, breaking ties at random:
+
+\begin{center}
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+$n$ & $6$ & $12$ & $18$ & $24$ & $30$ \\
+$M=2^{n/3}$ & $4$ & $16$ & $64$ & $256$ & $1024$ \\
+block error rate & $0.0743$ & $0.0348$ & $0.0152$ & $0.0080$ & $0.0038$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Even at the tiny length $n=30$ the random code is wrong $0.4\%$ of the time, and each step of $6$ in $n$ roughly halves it. This is the behaviour the proof predicts, although the decoder here compares the received word with all $1024$ codewords, which is impractical for long codes. Making this feasible is the topic of the rest of the book.
+
+\begin{commonmistake}
+\textbf{Taking ``random code'' to mean ``random behaviour''.} Randomness is used only in the \emph{proof}, to find a code. Once one good code is selected, it is a fixed table, and the channel, not the code, supplies the randomness. The practical difficulty is that a random code has no structure: encoding needs a table with $2^{nR}$ entries and decoding must search it.
+\end{commonmistake}
+
+\section{The Converse: Fano's Inequality}
+\label{sec:nt-converse}
+
+\paragraph{The problem it solves.} Could a cleverer code beat the sphere-counting estimate and reach a rate above $\ChanCap$ with vanishing error? We show it cannot.
+
+\paragraph{Fano's inequality.} Let $W$ be the message, uniformly one of $M$ values, and let $\hat W$ be the decoder's guess with $\Pe=\Prob(\hat W\ne W)$. Fano's inequality, quoted without proof, says that what is left uncertain about $W$ after seeing the channel output $\mathbf Y$ is limited by the error probability:
+\[
+  \Ent(W\mid\mathbf Y)\le\Hb(\Pe)+\Pe\log_2(M-1)\le1+\Pe\,nR,
+\]
+using $\Hb\le1$ and $\log_2M=nR$. (If the decoder is nearly always right, little uncertainty remains; the inequality turns that into a number.)
+
+\paragraph{The converse, derived.} The message is uniform, so $\Ent(W)=nR$. Then
+\begin{align*}
+  nR&=\Ent(W)=\MI W{\mathbf Y}+\Ent(W\mid\mathbf Y)&&\text{definition of }\MI{\cdot}{\cdot}\\
+  &\le\MI{\mathbf X}{\mathbf Y}+1+\Pe\,nR&&\text{data processing, Fano}\\
+  &\le n\ChanCap+1+\Pe\,nR&&\text{Chapter~\ref{ch:discrete-memoryless-channels}: }\MI{X^n}{Y^n}\le\textstyle\sum_i\MI{X_i}{Y_i}\le n\ChanCap.
+\end{align*}
+Here $\mathbf X$ is the codeword for $W$, and the data-processing inequality says the chain $W\to\mathbf X\to\mathbf Y$ cannot increase information (quoted in Chapter~\ref{ch:mutual-information}). Dividing by $nR$ and rearranging:
+\begin{equation}
+  \Pe\ge1-\frac{\ChanCap}R-\frac1{nR}.
+  \label{eq:nt-fano}
+\end{equation}
+For $R>\ChanCap$ the right side tends to $1-\ChanCap/R>0$ as $n\to\infty$: the error probability cannot go to zero. (A stronger version, that it tends to $1$, is quoted without proof.)
+
+\begin{table}[H]
+\centering
+\caption{The lower bound \cref{eq:nt-fano} for $\ChanCap=0.531$ (lab).}
+\label{tab:nt-fano}
+\begin{tabular}{@{}rccc@{}}
+\toprule
+$n$ & $R=0.6$ & $R=0.8$ & $R=1.0$ \\
+\midrule
+$50$ & $0.0817$ & $0.3112$ & $0.4490$ \\
+$100$ & $0.0983$ & $0.3237$ & $0.4590$ \\
+$200$ & $0.1067$ & $0.3300$ & $0.4640$ \\
+$400$ & $0.1108$ & $0.3331$ & $0.4665$ \\
+$800$ & $0.1129$ & $0.3347$ & $0.4677$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{sanitycheck}
+For $R=1$ (no coding at all) the limit is $1-0.531=0.469$: at least $47\%$ of blocks must be wrong however long the block is. Direct check: with no coding, a block of $n$ bits is right with probability $0.9^n$, which for $n=800$ is almost $0$, so the actual error probability is far above the bound, as it must be. For $R=0.6$ the limit $1-0.531/0.6=0.115$ and the table at $n=800$ is $0.1129$, approaching it from below. \emph{Consistent.}
+\end{sanitycheck}
+
+\section{Separation of Source and Channel Coding}
+\label{sec:nt-separation}
+
+\paragraph{The problem it solves.} Part II compressed a source to its entropy. Part III showed a channel carries $\ChanCap$ bit per use. How are they joined? One could design a single scheme that maps source symbols straight to channel inputs. Shannon proved that this gains nothing, in the long-block limit.
+
+\paragraph{Statement (quoted without proof).} A source with entropy $\Ent$ bit per symbol can be sent reliably over a DMC at $\kappa$ channel uses per source symbol if $\Ent<\kappa\ChanCap$, and cannot if $\Ent>\kappa\ChanCap$. Moreover the first can be achieved by two separate steps: a source code at rate close to $\Ent$ (Chapters~\ref{ch:huffman-coding}--\ref{ch:arithmetic-coding}) and a channel code at rate close to $\ChanCap$, with no joint design.
+
+\paragraph{Example.} The weather source (entropy $1.75$ bit per report) over a BSC with $p=0.1$ ($\ChanCap=0.5310$): we need $\kappa\ge1.75/0.5310=3.30$ channel uses per report. The fixed $2$-bit code followed by an ideal channel code would need $2/0.5310=3.77$ (lab). Compression saves $0.47$ channel use per report, $12.5\%$.
+
+\begin{sanitycheck}
+With a perfect channel ($\ChanCap=1$) the bound reads $\kappa\ge\Ent=1.75$ uses per report, the source coding theorem of Chapter~\ref{ch:source-coding-theorem}. With $\ChanCap\to0$, $\kappa\to\infty$: a hopeless channel needs endlessly many uses. \emph{Both limits fit.}
+\end{sanitycheck}
+
+\begin{commonmistake}
+\textbf{Treating the theorem as a recipe.} It says nothing about how long $n$ must be, how to build the encoder or how to decode in reasonable time. At finite length and with limited delay a joint design can beat separation, and in networks with several users separation can fail. These points are left to the later chapters and to the references.
+\end{commonmistake}
+
+\begin{chemlens}
+The theorem is like the statement that a pipe of a given diameter can carry a certain flow of water: below it, the flow is limited only by how well the pumps are designed; above it, no pump will help. The random-coding proof corresponds to showing that a pipe network chosen blindly would, on average, carry almost the full flow, without drawing the network. Where the analogy fails: water flow has no analogue of ``error probability that vanishes with length''; information flow reaches its limit only in the limit of long blocks, which costs delay.
+\end{chemlens}
+
+\begin{intuition}
+Long blocks make the channel nearly deterministic in a statistical sense: the noise has a typical size and shape, and typical noises are $2^{n\Hb(p)}$ in number, a small family. Codewords that are far enough apart that no two typical noises confuse them can be packed in the remaining space, and that space is huge. Short blocks have no such regularity: a single noise pattern may be anything.
+\end{intuition}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} The theorem is unchanged since 1948. What has changed is practical code design, from the block and convolutional codes of Parts~IV and~V to the turbo, LDPC and polar codes of Part~VI, each a way of obtaining much of the random code's performance with structure that allows fast encoding and decoding. Finite-length effects (how far a code of given length falls short of capacity) are an active research area, not treated here.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:nt-lab}
+
+\lstinputlisting[caption={Random-coding bound, simulated random codes, sphere sizes, Fano's converse and separation.},label={lst:nt-lab}]{code/ch13_noisy_channel_theorem.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+BSC(0.1): C = 0.5310 bit per use
+Random-coding union bound on the error probability (BSC 0.1, C = 0.531)
+   n      R=0.3        R=0.5        R=0.6
+  50    7.7e-2        4.5e-1        7.7e-1     
+  100   1.7e-2        4.3e-1        8.1e-1     
+  200   1.1e-3        3.6e-1        8.7e-1     
+  400   5.7e-6        2.8e-1        9.4e-1     
+  800   1.9e-10       1.9e-1        9.8e-1     
+Simulated random codes, BSC(0.05), R = 1/3, minimum-distance decoding
+  n = 6   M = 4     block error rate = 0.0743
+  n = 12  M = 16    block error rate = 0.0348
+  n = 18  M = 64    block error rate = 0.0152
+  n = 24  M = 256   block error rate = 0.0080
+  n = 30  M = 1024  block error rate = 0.0038
+Noise sphere of radius np (p = 0.1): (1/n) log2 V against Hb(0.1) = 0.4690
+  n = 20    (1/n) log2 V = 0.3861
+  n = 50    (1/n) log2 V = 0.4235
+  n = 100   (1/n) log2 V = 0.4414
+  n = 200   (1/n) log2 V = 0.4528
+  n = 500   (1/n) log2 V = 0.4612
+  n = 1000  (1/n) log2 V = 0.4646
+Fano converse: Pe >= 1 - C/R - 1/(nR)   (C = 0.5310)
+   n      R=0.6    R=0.8    R=1.0
+  50    0.0817   0.3112   0.4490
+  100   0.0983   0.3237   0.4590
+  200   0.1067   0.3300   0.4640
+  400   0.1108   0.3331   0.4665
+  800   0.1129   0.3347   0.4677
+weather source: 1.75 bit/report; BSC(0.1) carries 0.5310 bit/use
+  at least 3.30 channel uses per report (a fixed 2-bit code needs 3.77)
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Achievability: for $R<\ChanCap$, codes with arbitrarily small $\Pe$ exist. Converse: for $R>\ChanCap$, $\Pe$ stays bounded away from $0$.
+    \item Sphere counting: $2^n$ words, noise spheres of $\approx2^{n\Hb(p)}$, so at most $2^{n(1-\Hb(p))}$ codewords.
+    \item Random coding: $\overline{\Pe}\le\Prob(w>r)+(M-1)V(r)/2^n$, which tends to $0$ for $R<1-\Hb(p)$; some code is at least as good as the average.
+    \item Fano: $\Pe\ge1-\ChanCap/R-1/(nR)$.
+    \item Separation: compress to $\Ent$, then channel-code at $\ChanCap$; $\kappa\ge\Ent/\ChanCap$ uses per symbol are needed.
+    \item The theorem proves existence only; finding practical codes is the work of the next chapters.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] A BSC has $p=0.1$ and $n=100$. How many words are in a noise sphere (as a power of $2$), and what is the largest number of codewords that fits?
+
+\exercise[Warm-up] A $(7,16)$ code is used on a BSC with $p=0.1$. Find its rate and say whether the theorem allows $\Pe\to0$ for codes of this rate as $n$ grows.
+
+\exercise[Calculation] Use \cref{eq:nt-fano} to bound $\Pe$ from below for $R=0.8$, $\ChanCap=0.531$, $n=100$.
+
+\exercise[Calculation] Same for $R=1$ and $n=200$.
+
+\exercise[Calculation] A source of entropy $1.5$ bit per symbol is sent over a BEC with $e=0.2$. What is the least number of channel uses per symbol?
+
+\exercise[Calculation] Chebyshev bound: $p=0.1$, $n=1000$, $\delta=0.05$. Bound $\Prob(w>n(p+\delta))$.
+
+\exercise[Calculation] In \cref{eq:nt-union} take $n=20$, $R=0.25$ and $r=4$. Evaluate the second term $(M-1)V(r)/2^n$.
+
+\exercise[Concept] Why does ``the average over all random codes is small'' imply that a particular good code exists?
+
+\exercise[Concept] Why does the proof need long blocks? What goes wrong with $n=1$?
+
+\exercise[Lab] Look at the $R=0.6$ column of the lab's random-coding table. Why does the bound grow with $n$ and tend to $1$?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{13.1:} $n\Hb(0.1)=100\times0.4690=46.9$, so $2^{46.9}$ words; at most $2^{100-46.9}=2^{53.1}$ codewords (rate $0.531$).
+
+\textbf{13.2:} $R=\log_216/7=4/7=0.5714$. This exceeds $\ChanCap(0.1)=0.5310$, so no sequence of codes of rate $0.5714$ can have $\Pe\to0$ on this channel (the converse). A code of this rate can still be used if some errors are acceptable.
+
+\textbf{13.3:} $1-0.531/0.8-1/(100\times0.8)=1-0.6638-0.0125=0.3237$.
+
+\textbf{13.4:} $1-0.531-1/200=0.4640$.
+
+\textbf{13.5:} $\kappa\ge1.5/0.8=1.875$ uses per symbol (the BEC capacity is $1-e=0.8$).
+
+\textbf{13.6:} $\dfrac{p(1-p)}{n\delta^2}=\dfrac{0.09}{1000\times0.0025}=0.036$.
+
+\textbf{13.7:} $M=2^{nR}=2^5=32$. $V(4)=1+20+190+1140+4845=6196$. Second term $\dfrac{31\times6196}{2^{20}}=\dfrac{192\,076}{1\,048\,576}=0.1832$.
+
+\textbf{13.8:} If every code had $\Pe\ge\varepsilon$ the average would be $\ge\varepsilon$ too; so if the average is below $\varepsilon$, some code is below $\varepsilon$.
+
+\textbf{13.9:} The two error terms go to zero only through the law of large numbers: $w/n$ is close to $p$ only when $n$ is large (Chebyshev's term is $p(1-p)/(n\delta^2)$), and the sphere volume only follows $2^{n\Hb}$ for large $n$. With $n=1$ the noise is either one flip or none and there is nothing typical about it.
+
+\textbf{13.10:} The rate $0.6$ is above $\ChanCap=0.531$. A random code has more codewords than the noise spheres leave room for, so the spheres overlap more and more as $n$ grows; the union-bound term $2^{n[R-(1-\Hb)]}$ grows exponentially, and the bound is capped at $1$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Shannon's original proof is in \citet{shannon1948}; complete proofs of achievability and converse for general channels (with typical-set decoding), and of the separation theorem, are in \citet{cover2006}, and \citet{mackay2003} gives an intuitive treatment with sphere counting. Chapter~14 begins the construction of codes, with the simplest ideas of redundancy.

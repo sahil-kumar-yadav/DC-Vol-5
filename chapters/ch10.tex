@@ -1,0 +1,305 @@
+\chapter{Channel Models}
+\label{ch:channel-models}
+
+\begin{prerequisites}
+Chapter~\ref{ch:why-information-theory-is-needed} (the binary symmetric channel and the chain of Figure~\ref{fig:wh-chain}), Chapter~\ref{ch:joint-and-conditional-entropy} (conditional probability tables), Volume~2, Chapter~19 (the Gaussian, the $Q$ function and $\mathrm{BER}=Q(\sqrt{\mathrm{SNR}})$), and Volume~3, Chapter~33 ($\mathrm{BER}=Q(\sqrt{2E_{\mathrm b}/N_0})$).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Describe a channel by its input alphabet, output alphabet and table of transition probabilities.
+    \item Draw and write the matrices of the binary symmetric, binary erasure and Z channels.
+    \item Show how a Gaussian-noise channel with hard decisions becomes a binary symmetric channel with $p=Q(\sqrt{\mathrm{SNR}})$.
+    \item Compute the log-likelihood ratio of a received value and explain what a hard decision throws away.
+    \item Describe a channel with memory (a burst channel) and say why it is not a binary symmetric channel.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: What the Coder Sees}
+\label{sec:cm-motivation}
+
+\paragraph{The problem it solves.} Part II dealt with the source. Part III deals with what happens between the coder and the decoder. To say how much information a channel can carry (Chapter~\ref{ch:channel-capacity}) we first need a precise description of how it corrupts what we put in. A good description is short and honest: it keeps the features that matter for coding and ignores the physics inside.
+
+\paragraph{Terms.} The \emph{input alphabet} $\mathcal X$ is the set of symbols the transmitter may send. The \emph{output alphabet} $\mathcal Y$ is the set of symbols the receiver sees. The \emph{transition probability} $p(y\mid x)$ is the probability of receiving $y$ when $x$ was sent. A channel is \emph{memoryless} if the output at each time depends only on the input at that time, so that for $n$ uses
+\begin{equation}
+  p(y_1,\dots,y_n\mid x_1,\dots,x_n)=\prod_{i=1}^{n}p(y_i\mid x_i).
+  \label{eq:cm-memoryless}
+\end{equation}
+The channels of this chapter, except the last, are memoryless.
+
+\section{Three Binary Channels}
+\label{sec:cm-three}
+
+\paragraph{Binary symmetric channel (BSC).} Each bit is flipped with probability $p$ and left alone with probability $1-p$:
+\[
+  p(0\mid0)=p(1\mid1)=1-p,\qquad p(1\mid0)=p(0\mid1)=p.
+\]
+\paragraph{Binary erasure channel (BEC).} Each bit is, with probability $e$, replaced by a special symbol $?$ meaning ``lost''; otherwise it arrives correctly. Outputs: $0$, $?$, $1$. The receiver \emph{knows which positions were lost}, but never receives a wrong bit.
+\paragraph{Z channel.} A $0$ is always received as $0$; a $1$ is received as $0$ with probability $q$ and as $1$ with probability $1-q$. Errors go one way only, as in an optical link where ``light on'' may be missed but darkness is never mistaken for light. We use $q=\tfrac12$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,every node/.style={font=\scriptsize},nd/.style={draw,circle,inner sep=1.6pt,fill=white},ar/.style={-{Stealth[length=1.5mm]}}]
+% BSC
+\node at (1.4,2.0) {\bfseries BSC};
+\node[nd,label=left:{$x=0$}] (a0) at (0,1) {}; \node[nd,label=left:{$x=1$}] (a1) at (0,-1) {};
+\node[nd,label=right:{$y=0$}] (b0) at (2.8,1) {}; \node[nd,label=right:{$y=1$}] (b1) at (2.8,-1) {};
+\draw[ar] (a0) -- node[above] {$1-p$} (b0);
+\draw[ar] (a1) -- node[below] {$1-p$} (b1);
+\draw[ar] (a0) -- node[pos=0.28,above right] {$p$} (b1);
+\draw[ar] (a1) -- node[pos=0.28,below right] {$p$} (b0);
+\end{tikzpicture}\hfill
+\begin{tikzpicture}[x=1cm,y=1cm,every node/.style={font=\scriptsize},nd/.style={draw,circle,inner sep=1.6pt,fill=white},ar/.style={-{Stealth[length=1.5mm]}}]
+\node at (1.4,2.0) {\bfseries BEC};
+\node[nd,label=left:{$x=0$}] (a0) at (0,1.2) {}; \node[nd,label=left:{$x=1$}] (a1) at (0,-1.2) {};
+\node[nd,label=right:{$y=0$}] (b0) at (2.8,1.2) {}; \node[nd,label=right:{$y=?$}] (bq) at (2.8,0) {}; \node[nd,label=right:{$y=1$}] (b1) at (2.8,-1.2) {};
+\draw[ar] (a0) -- node[above] {$1-e$} (b0);
+\draw[ar] (a1) -- node[below] {$1-e$} (b1);
+\draw[ar] (a0) -- node[pos=0.65,above] {$e$} (bq);
+\draw[ar] (a1) -- node[pos=0.65,below] {$e$} (bq);
+\end{tikzpicture}\hfill
+\begin{tikzpicture}[x=1cm,y=1cm,every node/.style={font=\scriptsize},nd/.style={draw,circle,inner sep=1.6pt,fill=white},ar/.style={-{Stealth[length=1.5mm]}}]
+\node at (1.4,2.0) {\bfseries Z channel};
+\node[nd,label=left:{$x=0$}] (a0) at (0,1) {}; \node[nd,label=left:{$x=1$}] (a1) at (0,-1) {};
+\node[nd,label=right:{$y=0$}] (b0) at (2.8,1) {}; \node[nd,label=right:{$y=1$}] (b1) at (2.8,-1) {};
+\draw[ar] (a0) -- node[above] {$1$} (b0);
+\draw[ar] (a1) -- node[below] {$1-q$} (b1);
+\draw[ar] (a1) -- node[pos=0.3,below right] {$q$} (b0);
+\end{tikzpicture}
+\caption{Transition diagrams. An arrow from $x$ to $y$ is labelled with $p(y\mid x)$; the labels leaving each input add to $1$.}
+\label{fig:cm-diagrams}
+\end{figure}
+
+\paragraph{Matrices.} Write the transition probabilities as a table whose row is the input and whose column is the output (the lab prints these):
+\[
+  \text{BSC}(0.1):\begin{pmatrix}0.9&0.1\\0.1&0.9\end{pmatrix},\quad
+  \text{BEC}(0.2):\begin{pmatrix}0.8&0.2&0\\0&0.2&0.8\end{pmatrix}\ (\text{columns }0,?,1),\quad
+  \text{Z}:\begin{pmatrix}1&0\\0.5&0.5\end{pmatrix}.
+\]
+Every row adds to $1$, because the receiver gets \emph{something}.
+
+\begin{sanitycheck}
+Each row of each matrix adds to $1$: $0.9+0.1$, $0.8+0.2+0$, $1+0$, $0.5+0.5$. A column need not add to $1$, and in the BEC it does not: the column for $?$ adds to $0.4$.
+\end{sanitycheck}
+
+\paragraph{Numerical example.} On a BSC with $p=0.2$, the probability that $8$ bits all arrive correctly is $0.8^8=0.1678$. On a BEC with $e=0.2$ the probability that $8$ bits all arrive (none lost) is the same number, $0.1678$. But the BSC may deliver the other $83\%$ of bytes with errors that nobody can see, while the BEC delivers them with holes whose positions are known. A hole is easier to repair than a hidden error; Chapter~12 puts a number on this: the capacities are $0.8$ and $0.278$ bit per use.
+
+\begin{commonmistake}
+\textbf{Reading the erasure as a wrong bit.} An erasure carries no value at all; it is not a $0$ or a $1$ that happened to be wrong. A decoder must treat it as ``unknown'', not as a guess.
+\end{commonmistake}
+
+\section{The Gaussian Channel with Binary Inputs}
+\label{sec:cm-awgn}
+
+\paragraph{The problem it solves.} Real links are analog: the receiver sees a voltage, not a bit. We need a model that connects the physical signal-to-noise ratio of Volume~2 to the discrete channels above.
+
+\paragraph{Model.} The transmitter sends $x=+A$ for bit $0$ or $x=-A$ for bit $1$ (antipodal signalling). The receiver sees $y=x+n$, where the noise $n$ is Gaussian with mean $0$ and variance $\sigma^2$, independent from one use to the next. This is the \emph{binary-input additive white Gaussian noise} (AWGN) channel. Its signal-to-noise ratio is $\mathrm{SNR}=A^2/\sigma^2$, as in Volume~2.
+
+\paragraph{Hard decisions, derived.} Suppose the receiver decides ``$+A$ was sent'' if $y>0$ and ``$-A$'' if $y<0$. If $+A$ was sent, the receiver is wrong when $y=A+n<0$, that is $n<-A$:
+\[
+  p=\Prob(n<-A)=\Prob\Bigl(\frac n\sigma>\frac A\sigma\Bigr)=Q\Bigl(\frac A\sigma\Bigr)=Q\bigl(\sqrt{\mathrm{SNR}}\bigr),
+\]
+where $Q(x)=\Prob(Z>x)$ for a standard Gaussian $Z$ (Volume~2, Chapter~19). By symmetry the same $p$ applies if $-A$ was sent. So the whole chain (mapper, noise, threshold) is a \emph{BSC with crossover probability $p=Q(\sqrt{\mathrm{SNR}})$}. In the notation of Volume~3, $\mathrm{SNR}=A^2/\sigma^2=2E_{\mathrm b}/N_0$, giving $p=Q(\sqrt{2E_{\mathrm b}/N_0})$ for the uncoded system.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\textwidth,height=5.6cm,xlabel={received value $y$},ylabel={density},xmin=-3.5,xmax=3.5,ymin=0,ymax=0.62,domain=-3.5:3.5,samples=120,grid=major,grid style={gray!25},axis y line=left,legend style={font=\scriptsize,at={(0.5,1.02)},anchor=south,legend columns=3},ytick=\empty]
+\addplot[thick,blue!70!black] {exp(-(x-1)^2/(2*0.64))/(0.8*sqrt(2*pi))};
+\addplot[thick,green!40!black] {exp(-(x+1)^2/(2*0.64))/(0.8*sqrt(2*pi))};
+\addplot[draw=none,fill=red!30,domain=-3.5:0] {exp(-(x-1)^2/(2*0.64))/(0.8*sqrt(2*pi))} \closedcycle;
+\draw[dashed] (axis cs:0,0) -- (axis cs:0,0.58);
+\node[font=\scriptsize,anchor=south] at (axis cs:0,0.58) {threshold};
+\node[font=\scriptsize,blue!70!black,anchor=south] at (axis cs:1,0.50) {$x=+A$};
+\node[font=\scriptsize,green!40!black,anchor=south] at (axis cs:-1,0.50) {$x=-A$};
+\node[font=\scriptsize,red!60!black,align=center] at (axis cs:-2.7,0.25) {$p=Q(1.25)$\\$=0.106$};
+\end{axis}
+\end{tikzpicture}
+\caption{Binary-input AWGN with $A=1$ and $\sigma=0.8$ ($\mathrm{SNR}=1.5625$, $1.94$ dB). The shaded tail of the $+A$ density, left of the threshold, is the probability $p=Q(A/\sigma)=Q(1.25)=0.106$ that a $+A$ is read as $-A$.}
+\label{fig:cm-gauss}
+\end{figure}
+
+\paragraph{Numbers.} The lab checks the formula by simulation: $200\,000$ bits sent as $+A$ for three values of SNR.
+
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+SNR (dB) & SNR & $p=Q(\sqrt{\mathrm{SNR}})$ & simulated $p$ \\
+\midrule
+$0$ & $1.000$ & $0.15866$ & $0.15776$ \\
+$4$ & $2.512$ & $0.05650$ & $0.05636$ \\
+$8$ & $6.310$ & $0.00600$ & $0.00612$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{sanitycheck}
+At $0$ dB the signal and the noise have equal power and a bit is wrong about $16\%$ of the time: $Q(1)=0.1587$, which is the textbook value. Each $4$ dB step cuts the error probability by a factor $2.8$ and then $9.4$. The simulated and exact columns agree to about $0.001$, as expected from $200\,000$ trials (the standard error at $p=0.158$ is $\sqrt{0.158\cdot0.842/200\,000}=0.0008$). \emph{Agreed.}
+\end{sanitycheck}
+
+\section{What a Hard Decision Throws Away}
+\label{sec:cm-soft}
+
+\paragraph{The problem it solves.} A received value $y=0.3$ and a received value $y=2.5$ both give the hard decision ``$+A$''. But the first is far less trustworthy. The channel model above forgets that.
+
+\paragraph{Log-likelihood ratio, derived.} For equally likely inputs, how much more likely is $y$ if $+A$ was sent than if $-A$ was sent? Take the natural logarithm of the ratio of Gaussian densities:
+\begin{align*}
+  L(y)&=\ln\frac{p(y\mid+A)}{p(y\mid-A)}=\ln\frac{\exp[-(y-A)^2/2\sigma^2]}{\exp[-(y+A)^2/2\sigma^2]}\\
+  &=\frac{-(y-A)^2+(y+A)^2}{2\sigma^2}=\frac{4Ay}{2\sigma^2}=\frac{2A}{\sigma^2}\,y.
+\end{align*}
+The constant $1/\sqrt{2\pi\sigma^2}$ cancelled, and $(y+A)^2-(y-A)^2=4Ay$. By Bayes' rule with equal priors, $\Prob(x=+A\mid y)=1/(1+e^{-L})$.
+
+\paragraph{Numbers.} For $A=\sigma=1$ the lab prints:
+
+\begin{center}
+\begin{tabular}{@{}rcc@{}}
+\toprule
+$y$ & $L=2Ay/\sigma^2$ & $\Prob(x=+A\mid y)$ \\
+\midrule
+$0.3$ & $0.60$ & $0.6457$ \\
+$1.0$ & $2.00$ & $0.8808$ \\
+$2.5$ & $5.00$ & $0.9933$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Every one of these has the same hard decision, but the confidence is $65\%$, $88\%$ and $99.3\%$. The sign of $L$ is the hard decision; its size is the reliability. The decoders of later chapters use $L$ (Chapters~27, 29 and~32) and gain from it.
+
+\begin{sanitycheck}
+At $y=0$ the density of $+A$ and $-A$ is the same, so $L(0)=0$ and the probability is $\tfrac12$: indeed $1/(1+e^{0})=0.5$. For large positive $y$, $L\to\infty$ and the probability $\to1$. \emph{Both limits behave.}
+\end{sanitycheck}
+
+\paragraph{A middle way: erasures.} A cheap use of reliability is a three-level decision: output $+$ if $y>t$, $-$ if $y<-t$, and ``erased'' if $|y|<t$. At $4$ dB with $t=0.5$ the lab finds for a transmitted $+A$: right $0.7859$, erased $0.2053$, wrong $0.0087$. The hard decision at the same SNR is wrong $0.0565$ of the time. So the error probability drops by a factor $6.5$ at the price of throwing away about $20\%$ of the symbols as erasures, which are easier to deal with than errors. This channel (two inputs, three outputs, symmetric) is a combination of the BSC and the BEC.
+
+\begin{intuition}
+A hard decision is like rounding every measurement to the nearest whole number before reporting it: a reading of $0.49$ and a reading of $0.01$ both become $0$, though one of them almost became $1$. Soft information reports the reading itself.
+\end{intuition}
+
+\begin{keyresult}
+\textbf{Binary AWGN channel.} With $y=\pm A+n$, $n\sim\mathcal N(0,\sigma^2)$: hard decisions give a BSC with $p=Q(\sqrt{\mathrm{SNR}})$, $\mathrm{SNR}=A^2/\sigma^2=2E_{\mathrm b}/N_0$; the soft information is the log-likelihood ratio $L=2Ay/\sigma^2$.
+\end{keyresult}
+
+\section{A Channel with Memory: Bursts}
+\label{sec:cm-burst}
+
+\paragraph{The problem it solves.} On a fading radio link or a scratched disc, errors come in clusters. A BSC, whose errors are independent, is a poor model there, and codes designed for it can fail badly.
+
+\paragraph{The Gilbert--Elliott model.} The channel switches between a \emph{good} state with a small error probability $p_g$ and a \emph{bad} state with a large one $p_b$. In every use it moves from good to bad with probability $a$ and from bad to good with probability $b$. The bad state lasts on average $1/b$ uses. As in Chapter~9, the long-run fraction of time in the bad state is found by balancing changes in both directions, $\pi_g\,a=\pi_b\,b$:
+\[
+  \pi_b=\frac a{a+b}.
+\]
+The average error rate is $\bar p=\pi_gp_g+\pi_bp_b$.
+
+\paragraph{Numbers.} Take $a=0.01$, $b=0.10$, $p_g=0.001$, $p_b=0.30$. Then $\pi_b=0.01/0.11=0.0909$ and the mean stay in the bad state is $1/0.1=10$ uses. The mean error rate is $0.9091(0.001)+0.0909(0.30)=0.00091+0.02727=0.02818$. The lab simulation over $400\,000$ uses gives $0.02829$.
+
+\paragraph{Clustering.} The decisive number is $\Prob(\text{error}\mid\text{previous bit in error})$. In the burst simulation it is $0.2589$. A BSC with the same average error rate $0.0283$ has, of course, $0.0279$: the probability does not depend on the past. The burst channel makes an error nine times more likely right after an error.
+
+\begin{sanitycheck}
+The simulated mean error rate $0.02829$ matches the calculated $0.02818$. The clustering ratio $0.2589/0.0279=9.3$ is of the right size: after an error the channel is probably in the bad state, where $p_b=0.30$, and indeed $0.2589$ lies between $p_g=0.001$ and $p_b=0.30$, close to the latter. \emph{Consistent.}
+\end{sanitycheck}
+
+\begin{commonmistake}
+\textbf{Judging a code by its average error rate.} Two channels with the same $\bar p=0.028$ can behave completely differently for the same code: a code that corrects one error in $7$ bits handles a BSC at this rate reasonably, but a burst of $10$ errors in a row defeats it. Chapter~24 designs codes for bursts, and Chapter~37 shows how interleaving turns bursts into scattered errors.
+\end{commonmistake}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Standard working models for coded-link design are the binary-input AWGN channel (for deep-space, satellite and wired links) and, for wireless, fading variants of it. The Gilbert--Elliott model remains the simplest tool for studying burst errors and for testing codes with interleavers. How fading actually arises in a cellular network is the subject of a later volume.
+\end{techstatus}
+
+\begin{chemlens}
+A noisy channel resembles a gas diffusing through a membrane: each particle (symbol) crosses independently with some probability of being altered, and a few measurements give the average rate. Where the analogy fails: molecules in a gas do not usually come in bursts that depend on each other, while error bursts on real links are caused by shared events such as a fade, which is exactly why the memoryless model needs the Gilbert--Elliott correction.
+\end{chemlens}
+
+\section{A Short Computer Lab}
+\label{sec:cm-lab}
+
+\lstinputlisting[caption={Transition matrices, binary AWGN with hard and soft decisions, an erasure zone, and a burst channel.},label={lst:cm-lab}]{code/ch10_channel_models.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+BSC(0.1)
+        y=0      y=1    
+  x=0   0.9000   0.1000 
+  x=1   0.1000   0.9000 
+BEC(0.2)
+        y=0      y=?      y=1    
+  x=0   0.8000   0.2000   0.0000 
+  x=1   0.0000   0.2000   0.8000 
+Z channel (1 -> 0 with probability 0.5)
+        y=0      y=1    
+  x=0   1.0000   0.0000 
+  x=1   0.5000   0.5000 
+SNR(dB)  SNR     p = Q(sqrt(SNR))  simulated p (200000 bits)
+0        1.000   0.15866           0.15776
+4        2.512   0.05650           0.05636
+8        6.310   0.00600           0.00612
+y = 0.3: LLR = 2Ay/sigma^2 = 0.60; P(x=+A | y) = 0.6457
+y = 1.0: LLR = 2Ay/sigma^2 = 2.00; P(x=+A | y) = 0.8808
+y = 2.5: LLR = 2Ay/sigma^2 = 5.00; P(x=+A | y) = 0.9933
+SNR 4 dB, erasure zone |y| < 0.5: P(right) = 0.7859, P(erase) = 0.2053, P(wrong) = 0.0087
+hard decision at 4 dB: P(wrong) = 0.0565
+burst channel: P(bad state) = 0.0909, mean bad stay = 10 bits, mean BER = 0.02818
+simulated BER = 0.02829; P(error | previous bit in error) = 0.2589
+BSC with the same BER: P(error | previous bit in error) = 0.0279
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item A discrete memoryless channel is a table $p(y\mid x)$ whose rows add to $1$; for $n$ uses the probabilities multiply.
+    \item BSC: flips with probability $p$. BEC: loses a bit with probability $e$, and the receiver knows where. Z channel: errors go one way only.
+    \item Binary AWGN with hard decisions is a BSC with $p=Q(\sqrt{\mathrm{SNR}})$; the soft value is $L=2Ay/\sigma^2$.
+    \item A three-level decision gives an erasure zone that trades a few erasures for many fewer errors.
+    \item Burst channels have memory: errors are far more likely right after an error. The average error rate alone does not describe them.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] On a BSC with $p=0.2$, what is the probability that a transmitted $0$ is received as $1$, and the probability that $8$ bits all arrive correctly?
+
+\exercise[Warm-up] On a BEC with $e=0.25$, what is the probability that $8$ bits arrive with no erasure, and how many erasures are expected in $100$ bits?
+
+\exercise[Calculation] A Z channel with $q=\tfrac12$ has equally likely inputs. Find $\Prob(y=0)$ and $\Prob(y=1)$, and $\Prob(x=1\mid y=0)$.
+
+\exercise[Calculation] Binary AWGN with $A=1$ and $\sigma=0.5$. Find the SNR in dB and the hard-decision error probability $p$ (use $Q(2)=0.02275$).
+
+\exercise[Calculation] What SNR in dB gives $p=0.1$ for hard decisions on binary AWGN, if $Q(1.282)=0.1$?
+
+\exercise[Calculation] With $A=\sigma=1$ the receiver sees $y=-0.4$. Find $L$ and $\Prob(x=+A\mid y)$.
+
+\exercise[Calculation] A Gilbert--Elliott channel has $a=0.02$, $b=0.08$, $p_g=0.001$, $p_b=0.25$. Find $\pi_b$, the mean stay in the bad state and the mean error rate.
+
+\exercise[Concept] Why can a decoder do more with $y=2.5$ than with the bare decision ``$+A$''?
+
+\exercise[Concept] A BEC with $e=0.2$ and a BSC with $p=0.2$ are used for the same number of bits. Which is easier to correct, and why?
+
+\exercise[Lab] In the lab's erasure-zone example, compute the factor by which the wrong-decision probability falls compared with the hard decision, and the fraction of symbols erased.
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{10.1:} $p(1\mid0)=p=0.2$. All $8$ correct: $0.8^8=0.1678$.
+
+\textbf{10.2:} $0.75^8=0.1001$. Expected erasures $100\times0.25=25$.
+
+\textbf{10.3:} $\Prob(y=0)=\tfrac12\cdot1+\tfrac12\cdot\tfrac12=0.75$, $\Prob(y=1)=0.25$. $\Prob(x=1\mid y=0)=\dfrac{\tfrac12\cdot\tfrac12}{0.75}=\dfrac13$.
+
+\textbf{10.4:} $\mathrm{SNR}=A^2/\sigma^2=4$, that is $10\log_{10}4=6.02$ dB. $p=Q(\sqrt4)=Q(2)=0.02275$.
+
+\textbf{10.5:} $\sqrt{\mathrm{SNR}}=1.282$, $\mathrm{SNR}=1.642$, $10\log_{10}1.642=2.15$ dB (the figure of Chapter~\ref{ch:why-information-theory-is-needed}).
+
+\textbf{10.6:} $L=2Ay/\sigma^2=2(1)(-0.4)=-0.8$. $\Prob(x=+A\mid y)=1/(1+e^{0.8})=1/(1+2.2255)=0.3100$: the receiver leans towards $-A$ with confidence $0.69$.
+
+\textbf{10.7:} $\pi_b=0.02/(0.02+0.08)=0.2$, $\pi_g=0.8$. Mean stay in bad state $1/b=12.5$ uses. Mean error rate $0.8(0.001)+0.2(0.25)=0.0008+0.05=0.0508$.
+
+\textbf{10.8:} The decoder can combine several received values by their reliabilities: a very reliable value can outvote several doubtful ones, which a list of hard decisions cannot express.
+
+\textbf{10.9:} The BEC. In an erasure the position of the loss is known, so the decoder has only to fill in the missing value; in a flip it does not even know which bits to doubt.
+
+\textbf{10.10:} $0.0565/0.0087=6.5$ times smaller. Erased fraction $0.2053$, about $21\%$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Channel models and the Gaussian channel are in \citet{cover2006}; \citet{proakis2007} derives the binary-input AWGN channel and the soft decision from the physics. The Gilbert--Elliott burst model is due to E.\,N.~Gilbert (1960) and E.\,O.~Elliott (1963); I quote the names from memory and give no reference entry. Chapter~11 treats general discrete memoryless channels.

@@ -1,0 +1,395 @@
+\chapter{Channel Capacity}
+\label{ch:channel-capacity}
+
+\begin{prerequisites}
+Chapter~\ref{ch:mutual-information} (mutual information), Chapter~\ref{ch:discrete-memoryless-channels} (channel matrices, $\MI XY$ as a function of the input), Chapter~\ref{ch:channel-models} (BSC, BEC, binary AWGN), Volume~2, Chapter~26 (the link budget with noise $N_0B$), and Volume~3, Chapter~22 (the sampling theorem: $2B$ real samples per second).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Define the capacity of a discrete memoryless channel as the largest mutual information over input distributions.
+    \item Derive the capacities of the BSC and the BEC.
+    \item Find the capacity of a channel numerically with the Blahut--Arimoto iteration.
+    \item State the Shannon--Hartley formula $C=B\log_2(1+\mathrm{SNR})$ and explain where it comes from.
+    \item Derive the minimum $E_{\mathrm b}/N_0$ for reliable communication and the limit $-1.59$ dB.
+    \item Compare hard-decision, soft-decision binary-input and Gaussian-input limits at rate $\tfrac12$.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: A Speed Limit for Every Channel}
+\label{sec:cc-motivation}
+
+\paragraph{The problem it solves.} Chapter~\ref{ch:discrete-memoryless-channels} showed that the information a channel passes depends on how the transmitter chooses its inputs. Shannon's central claim, proved in Chapter~\ref{ch:noisy-channel-coding-theorem}, is that there is a sharp limit: below it, reliable communication is possible with suitable coding; above it, impossible. This chapter defines the limit and computes it.
+
+\paragraph{Definition.} The \emph{capacity} of a discrete memoryless channel is
+\begin{equation}
+  \ChanCap=\max_{p(x)}\MI XY\quad\text{bit per channel use}.
+  \label{eq:cc-def}
+\end{equation}
+\begin{definition}[Capacity]
+The largest mutual information between channel input and output, maximised over all input distributions. The unit is bit per channel use; multiplied by the number of uses per second it gives bit per second.
+\end{definition}
+It is a property of the channel matrix alone, because the input distribution has been optimised away. That the maximum exists, and that a local maximum is the global one, follows from the fact that $\MI XY$ is a concave function of $p(x)$ for a fixed channel; we quote this without proof.
+
+\section{Capacity of the Binary Symmetric Channel}
+\label{sec:cc-bsc}
+
+\paragraph{Derivation.} For the BSC every row of $W$ is a permutation of $(1-p,\,p)$, so $\Ent(Y\mid X=x)=\Hb(p)$ for both inputs, whatever the input distribution. By \cref{eq:dm-mi}
+\[
+  \MI XY=\Ent(Y)-\Hb(p)\le1-\Hb(p),
+\]
+since $Y$ is one bit and $\Ent(Y)\le1$. Equality holds exactly when $Y$ is uniform. A uniform input gives $P(y=1)=\tfrac12(1-p)+\tfrac12p=\tfrac12$, so the bound is reached:
+\begin{equation}
+  \ChanCap_{\mathrm{BSC}}=1-\Hb(p).
+  \label{eq:cc-bsc}
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\textwidth,height=6cm,xlabel={crossover probability $p$ (BSC) or erasure probability $e$ (BEC)},ylabel={capacity (bit per use)},xmin=0,xmax=1,ymin=0,ymax=1.05,domain=0.001:0.999,samples=100,grid=major,grid style={gray!25},legend style={font=\scriptsize,at={(0.5,0.97)},anchor=north}]
+\addplot[thick,blue!70!black] {1+x*ln(x)/ln(2)+(1-x)*ln(1-x)/ln(2)};
+\addplot[thick,red!70!black,dashed] {1-x};
+\addplot[only marks,mark=*,blue!70!black] coordinates {(0.1,0.5310) (0.2,0.2781)};
+\legend{BSC $1-\Hb(p)$,BEC $1-e$}
+\end{axis}
+\end{tikzpicture}
+\caption{Capacity of the BSC and the BEC. At the same probability the BEC always carries more, since the receiver knows where the damage is. The BSC curve is symmetric about $p=\tfrac12$ and vanishes there; the dots mark $p=0.1$ ($0.5310$) and $p=0.2$ ($0.2781$).}
+\label{fig:cc-bsc-bec}
+\end{figure}
+
+\paragraph{Numbers (lab).} $p=0.01$: $0.9192$; $p=0.05$: $0.7136$; $p=0.1$: $0.5310$; $p=0.11$: $0.5001$; $p=0.2$: $0.2781$; $p=0.5$: $0$.
+
+\begin{sanitycheck}
+At $p=0$ the channel is perfect and $\ChanCap=1$. At $p=0.5$ the output is independent of the input, so nothing can be sent: $\ChanCap=0$. And at $p=1$ every bit is flipped, which the receiver can undo, so $\ChanCap=1-\Hb(1)=1$: a channel that is always wrong is as good as one that is always right. \emph{All three agree with common sense.} A rate-$\tfrac12$ code needs $\ChanCap\ge\tfrac12$, that is $p\le0.110$ (lab: $\ChanCap(0.11)=0.5001$).
+\end{sanitycheck}
+
+\section{Capacity of the Binary Erasure Channel}
+\label{sec:cc-bec}
+
+\paragraph{Derivation.} The erasure happens with probability $e$ whatever was sent, so $\Ent(Y\mid X)=\Hb(e)$. The output has three values; $Y=?$ with probability $e$, otherwise $Y=X$. The entropy of $Y$ is the entropy of the ``erased or not'' event plus, when not erased (probability $1-e$), the entropy of $X$:
+\[
+  \Ent(Y)=\Hb(e)+(1-e)\Ent(X).
+\]
+Subtracting,
+\[
+  \MI XY=\Hb(e)+(1-e)\Ent(X)-\Hb(e)=(1-e)\Ent(X)\le1-e,
+\]
+with equality for a uniform input:
+\begin{equation}
+  \ChanCap_{\mathrm{BEC}}=1-e.
+  \label{eq:cc-bec}
+\end{equation}
+The capacity is the fraction of symbols that arrive. Nothing cleverer is possible.
+
+\begin{sanitycheck}
+BEC$(0.2)$ gives $0.8$, matching the lab value $0.8000$ and Chapter~\ref{ch:discrete-memoryless-channels}. For the same number $0.2$ the BSC gives $0.2781$ and the BEC $0.8$: knowing where the damage is is worth $0.52$ bit per use.
+\end{sanitycheck}
+
+\section{When There Is No Formula: the Blahut--Arimoto Iteration}
+\label{sec:cc-ba}
+
+\paragraph{The problem it solves.} The Z channel and the ternary channel are not covered by \cref{eq:cc-bsc} or \cref{eq:cc-bec}. We need a way to find $\max_{p(x)}\MI XY$ for any matrix.
+
+\paragraph{Z channel by direct search.} \Cref{eq:dm-z} gave $\MI XY=\Hb(q/2)-q$, with the maximum at $q=0.4$ and value $\ChanCap=\log_2\tfrac54=0.3219$. A grid search over $q$ in the lab agrees.
+
+\paragraph{Blahut--Arimoto.} Start from any input distribution $p(x)$ (say uniform). Repeat:
+\begin{enumerate}
+    \item Compute the output distribution $p(y)=\sum_xp(x)W_{xy}$.
+    \item For each input compute $d(x)=\exp\bigl[\sum_yW_{xy}\ln(W_{xy}/p(y))\bigr]$, the exponential of the divergence between row $x$ and the output distribution (in nats).
+    \item Update $p(x)\leftarrow p(x)\,d(x)\big/\sum_{x'}p(x')\,d(x')$.
+\end{enumerate}
+The rule raises the probability of inputs whose row is far from the average output (those give a lot of information) and lowers the others. That the iteration converges to the capacity is a theorem of Blahut and of Arimoto (1972), quoted without proof.
+
+\paragraph{One step by hand.} Z channel, start $p(x)=(0.5,0.5)$. Then $p(y)=(0.75,0.25)$. $d(0)=\exp[1\cdot\ln(1/0.75)]=1.3333$. $d(1)=\exp[0.5\ln(0.5/0.75)+0.5\ln(0.5/0.25)]=\sqrt{\tfrac23\cdot2}=1.1547$. The normaliser is $0.5(1.3333)+0.5(1.1547)=1.2440$, so the new input is $p(0)=0.5(1.3333)/1.2440=0.5359$ and $p(1)=0.4641$. The probability of $1$ has moved from $0.5$ towards the optimum $0.4$.
+
+\paragraph{Results (lab, $200$ iterations).} BSC$(0.1)$: $0.5310$ with input $(0.5,0.5)$. BEC$(0.2)$: $0.8000$. Z channel: $0.3219$ with input $(0.6,0.4)$. Ternary symmetric: $0.6630$ with the uniform input.
+
+\paragraph{A test for the optimum.} At the optimal input, the divergence $D\bigl(W(\cdot\mid x)\,\|\,p(y)\bigr)$ equals $\ChanCap$ for every input that is used, and is at most $\ChanCap$ for any input that is not used (quoted without proof). Check on the Z channel at $q=0.4$, where $p(y)=(0.8,0.2)$: $x=0$ gives $\log_2(1/0.8)=0.3219$; $x=1$ gives $0.5\log_2\frac{0.5}{0.8}+0.5\log_2\frac{0.5}{0.2}=0.5(-0.6781)+0.5(1.3219)=0.3219$. \emph{Both equal $\log_2\tfrac54$.}
+
+\begin{keyresult}
+\textbf{Capacity.} $\ChanCap=\max_{p(x)}\MI XY$. BSC: $1-\Hb(p)$. BEC: $1-e$. Z channel ($q_{\text{flip}}=\tfrac12$): $\log_2\tfrac54=0.3219$. Other channels: numerical search or Blahut--Arimoto.
+\end{keyresult}
+
+\section{The Gaussian Channel: Shannon--Hartley}
+\label{sec:cc-awgn}
+
+\paragraph{The problem it solves.} The analog channel of Volume~2 has a continuous input and a power limit. What is the largest rate it can carry? The answer is the formula that carries Shannon's name along with that of Hartley \citep{hartley1928,shannon1948}.
+
+\paragraph{Per real sample, by a geometric argument.} Send $n$ real samples with average power $P$ per sample over a channel that adds independent Gaussian noise of variance $\sigma^2$ per sample; $\mathrm{SNR}=P/\sigma^2$. For large $n$ the received vector $\mathbf y=\mathbf x+\mathbf n$ has squared length close to $n(P+\sigma^2)$ (the powers of independent signals add), and the noise vector alone has squared length close to $n\sigma^2$. Place codewords so that balls of radius $\sqrt{n\sigma^2}$ around them do not overlap; all the balls fit inside a ball of radius $\sqrt{n(P+\sigma^2)}$. The volume of an $n$-dimensional ball is proportional to the $n$-th power of its radius, so the number of codewords is at most
+\[
+  M\le\Bigl(\frac{\sqrt{n(P+\sigma^2)}}{\sqrt{n\sigma^2}}\Bigr)^{n}=(1+\mathrm{SNR})^{n/2}.
+\]
+Taking $\log_2$ and dividing by $n$ gives a rate
+\begin{equation}
+  \ChanCap=\tfrac12\log_2(1+\mathrm{SNR})\quad\text{bit per real sample}.
+  \label{eq:cc-gauss-sample}
+\end{equation}
+This is a sphere-packing argument, not a proof; the full proof, that this rate is achievable and not beatable, is quoted without proof (see \citet{shannon1948,cover2006}).
+
+\paragraph{Per second.} A signal of bandwidth $B$ hertz has $2B$ independent real samples per second (Volume~3, Chapter~22), and the noise power in that band is $N_0B$ (Volume~2), so $\mathrm{SNR}=P/(N_0B)$ and
+\begin{equation}
+  \ChanCap=2B\cdot\tfrac12\log_2(1+\mathrm{SNR})=B\log_2\Bigl(1+\frac P{N_0B}\Bigr)\quad\text{bit/s}.
+  \label{eq:cc-sh}
+\end{equation}
+
+\paragraph{A link.} The link budget of Volume~2, Chapter~26 had $B=1$ MHz and needed an SNR of $10$ dB ($=10$). Then $\log_2(1+10)=3.459$ bit per second per hertz, and $\ChanCap=3.459$ Mbit/s (lab). No code, however clever, can push more than $3.46$ Mbit/s through that link without errors; a practical system is below it.
+
+\begin{sanitycheck}
+Two limits. For $\mathrm{SNR}\ll1$, $\log_2(1+x)\approx x/\ln2$, so $\ChanCap\approx B\,\mathrm{SNR}/\ln2$: the rate grows in proportion to the power, as it should for a weak signal. For $\mathrm{SNR}\gg1$, each $3$ dB (a factor $2$) in power adds only $B\log_22=B$ bit/s: a large power increase buys only a modest rate increase. For $\mathrm{SNR}=1$ ($0$ dB), $\ChanCap=B$ exactly.
+\end{sanitycheck}
+
+\section{Bandwidth or Power? The Shannon Limit}
+\label{sec:cc-limit}
+
+\paragraph{Infinite bandwidth.} Fix the received signal power over noise density, $P/N_0=10^6$ Hz, and let $B$ grow. Using $\ln(1+x)\approx x$ for small $x$,
+\[
+  \ChanCap=B\log_2\Bigl(1+\frac P{N_0B}\Bigr)\;\longrightarrow\;\frac{B}{\ln2}\cdot\frac P{N_0B}=\frac P{N_0\ln2}=1.4427\,\frac P{N_0}.
+\]
+Capacity does not grow without limit when the bandwidth does. The lab shows it creeping towards $1.4427$ Mbit/s:
+
+\begin{center}
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+$B$ (Hz) & $10^5$ & $10^6$ & $10^7$ & $10^8$ & $10^9$ \\
+\midrule
+$\ChanCap$ (Mbit/s) & $0.3459$ & $1.0000$ & $1.3750$ & $1.4355$ & $1.4420$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Minimum $E_{\mathrm b}/N_0$, derived.} Let the system send $R_{\mathrm b}$ bit/s in bandwidth $B$ with power $P$. The energy per bit is $E_{\mathrm b}=P/R_{\mathrm b}$, and the \emph{spectral efficiency} is $\eta=R_{\mathrm b}/B$ bit/s/Hz. Then
+\[
+  \mathrm{SNR}=\frac P{N_0B}=\frac{E_{\mathrm b}R_{\mathrm b}}{N_0B}=\eta\,\frac{E_{\mathrm b}}{N_0}.
+\]
+Reliable communication needs $R_{\mathrm b}\le\ChanCap$, that is $\eta\le\log_2(1+\eta E_{\mathrm b}/N_0)$. Raising $2$ to both sides and solving for $E_{\mathrm b}/N_0$:
+\begin{equation}
+  \frac{E_{\mathrm b}}{N_0}\ge\frac{2^{\eta}-1}{\eta}.
+  \label{eq:cc-ebn0}
+\end{equation}
+As $\eta\to0$ (unlimited bandwidth), $2^\eta=e^{\eta\ln2}\approx1+\eta\ln2$, so the right side tends to $\ln2=0.6931$, that is
+\begin{equation}
+  \frac{E_{\mathrm b}}{N_0}\ge\ln2=0.693=-1.59\text{ dB}.
+  \label{eq:cc-shannon}
+\end{equation}
+This is the \emph{Shannon limit}: whatever bandwidth and whatever code, reliable communication below $E_{\mathrm b}/N_0=-1.59$ dB is impossible.
+
+\begin{table}[H]
+\centering
+\caption{Minimum $E_{\mathrm b}/N_0$ from \cref{eq:cc-ebn0} (lab).}
+\label{tab:cc-ebn0}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$\eta$ (bit/s/Hz) & $8$ & $4$ & $2$ & $1$ & $0.5$ & $0.1$ & $0.01$ & $0.001$ \\
+\midrule
+$E_{\mathrm b}/N_0$ (dB) & $15.03$ & $5.74$ & $1.76$ & $0.00$ & $-0.82$ & $-1.44$ & $-1.58$ & $-1.59$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.92\textwidth,height=7.2cm,xlabel={$E_{\mathrm b}/N_0$ (dB)},ylabel={spectral efficiency $\eta$ (bit/s/Hz)},ymode=log,xmin=-3,xmax=12,ymin=0.02,ymax=10,grid=both,grid style={gray!25},legend style={font=\scriptsize,at={(0.97,0.03)},anchor=south east}]
+\addplot[thick,blue!70!black,domain=0.02:10,samples=80,variable=\t] ({10*log10((2^t-1)/t)},{t});
+\addlegendentry{Gaussian-input limit}
+\addplot[dashed,gray,forget plot] coordinates {(-1.59,0.02) (-1.59,10)};
+\addplot[only marks,mark=*,mark size=2pt,red!70!black] coordinates {(0.19,1)};
+\addlegendentry{binary input, soft ($R=\tfrac12$)}
+\addplot[only marks,mark=square*,mark size=2pt,green!40!black] coordinates {(1.77,1)};
+\addlegendentry{binary input, hard ($R=\tfrac12$)}
+\addplot[only marks,mark=triangle*,mark size=2.4pt,orange!80!black] coordinates {(6.79,2) (9.59,2)};
+\addlegendentry{uncoded BPSK, $10^{-3}$ and $10^{-5}$}
+\node[font=\scriptsize,anchor=west] at (axis cs:-1.0,0.03) {$-1.59$ dB (dashed)};
+\node[font=\scriptsize,anchor=west] at (axis cs:3.5,6) {reliable communication possible};
+\node[font=\scriptsize,anchor=east,align=center] at (axis cs:-1.75,3) {not\\possible};
+\end{axis}
+\end{tikzpicture}
+\caption{The capacity boundary of \cref{eq:cc-ebn0}. Anything to the right of the curve can in principle be made reliable; anything to the left cannot. The dashed line is the $-1.59$ dB limit approached as $\eta\to0$. The red dot and green square are the binary-input limits at rate $\tfrac12$ ($\eta=1$) found in \cref{sec:cc-binary}; the triangles are uncoded BPSK at $\eta=2$ for error rates $10^{-3}$ and $10^{-5}$ (Volume~3: $6.79$ dB and $9.59$ dB).}
+\label{fig:cc-shannon}
+\end{figure}
+
+\begin{sanitycheck}
+Check \cref{eq:cc-ebn0} at $\eta=1$: $(2-1)/1=1=0$ dB; at $\eta=2$: $(4-1)/2=1.5=1.76$ dB; at $\eta=4$: $15/4=3.75=5.74$ dB. These match \cref{tab:cc-ebn0}. A second method for $\eta=1$: $\ChanCap=B\log_2(1+\mathrm{SNR})=B$ needs $\mathrm{SNR}=1$, and $\mathrm{SNR}=\eta E_{\mathrm b}/N_0$ gives $E_{\mathrm b}/N_0=1$. \emph{Agreed.}
+\end{sanitycheck}
+
+\begin{keyresult}
+\textbf{Shannon--Hartley and the Shannon limit.} $\ChanCap=B\log_2(1+\mathrm{SNR})$ bit/s. Reliable communication at spectral efficiency $\eta$ needs $E_{\mathrm b}/N_0\ge(2^\eta-1)/\eta$; as $\eta\to0$ this tends to $\ln2=-1.59$ dB.
+\end{keyresult}
+
+\section{Binary Inputs: Hard and Soft Decisions}
+\label{sec:cc-binary}
+
+\paragraph{The problem it solves.} The Gaussian formula assumes the transmitter may use any real value. Real systems often send only $\pm A$. How much is lost, and how much more is lost if the receiver makes hard decisions?
+
+\paragraph{The numbers.} For $\pm A$ inputs and Gaussian noise, with $\mathrm{SNR}=A^2/\sigma^2$, $\MI XY$ at equally likely inputs is, by the formulas of Chapter~\ref{ch:channel-models} for the log-likelihood ratio,
+\[
+  \ChanCap_{\mathrm{bin}}=1-\int f(y\mid{+A})\,\log_2\bigl(1+e^{-2Ay/\sigma^2}\bigr)\,\mathrm dy,
+\]
+which has no closed form (it is $\Ent(Y)-\Ent(Y\mid X)$ with Gaussian mixtures; we quote the expression without derivation and the lab integrates it numerically). The hard-decision version uses the BSC capacity $1-\Hb\bigl(Q(\sqrt{\mathrm{SNR}})\bigr)$ and the Gaussian one uses \cref{eq:cc-gauss-sample}. In bit per real sample:
+
+\begin{center}
+\begin{tabular}{@{}rccc@{}}
+\toprule
+SNR (dB) & binary input, soft & Gaussian input & binary input, hard \\
+\midrule
+$-10$ & $0.0687$ & $0.0688$ & $0.0449$ \\
+$-5$ & $0.1977$ & $0.1982$ & $0.1353$ \\
+$0$ & $0.4859$ & $0.5000$ & $0.3689$ \\
+$3$ & $0.7207$ & $0.7913$ & $0.6017$ \\
+$6$ & $0.9119$ & $1.1582$ & $0.8420$ \\
+$10$ & $0.9968$ & $1.7297$ & $0.9908$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+At low SNR the soft binary-input and the Gaussian values are almost equal, but the hard decision already loses about a third of the capacity ($0.0449$ against $0.0687$ at $-10$ dB). At high SNR the binary-input values saturate at $1$ bit per sample, since one cannot send more than one bit with two symbols, while the Gaussian value keeps rising.
+
+\paragraph{Rate $\tfrac12$.} Rate $R$ bit per real sample means $\mathrm{SNR}=2R\,E_{\mathrm b}/N_0$ (two real samples per hertz; with $\eta=2R$ this is $\mathrm{SNR}=\eta E_{\mathrm b}/N_0$). Setting each capacity equal to $R=\tfrac12$ and solving the equation numerically, the lab finds the least $E_{\mathrm b}/N_0$:
+
+\begin{center}
+\begin{tabular}{@{}lc@{}}
+\toprule
+Gaussian input & $0.00$ dB \\
+binary input, soft decisions & $0.19$ dB \\
+binary input, hard decisions & $1.77$ dB \\
+\bottomrule
+\end{tabular}
+\end{center}
+Restricting to $\pm A$ costs only $0.19$ dB; throwing away the soft information with a hard decision costs $1.77-0.19=1.58$ dB, which is large. For comparison, uncoded BPSK needs $6.79$ dB at an error rate of $10^{-3}$ (Volume~3). A good rate-$\tfrac12$ code with soft decisions could in principle work $6.79-0.19=6.60$ dB lower, at the price of doubling the bandwidth, since each information bit now occupies two channel bits. Closing that distance is the business of Parts~IV to VI.
+
+\begin{sanitycheck}
+Order of the three columns: for each SNR, binary input hard $\le$ binary input soft $\le$ Gaussian input, as every restriction can only reduce the maximum. At $-10$ dB the soft and Gaussian values agree to $0.0001$: at very low SNR the inputs hardly matter. \emph{Consistent.}
+\end{sanitycheck}
+
+\begin{commonmistake}
+\textbf{Reading $-1.59$ dB as a practical target.} It holds only at $\eta\to0$, that is for infinite bandwidth per bit. A system with $\eta=2$ cannot go below $1.76$ dB, and with binary inputs at rate $\tfrac12$ the floor is $0.19$ dB. The right limit to compare with is the one at the system's own spectral efficiency and constellation.
+\end{commonmistake}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Turbo and LDPC codes (Chapters~30--32) were the first families shown to operate close to these limits at long block lengths, and polar codes (Chapters~33--35) are proven to reach the capacity of symmetric binary-input memoryless channels; how close any real system gets depends on block length, decoding effort and delay, as the later chapters show. The limits of this chapter are set by mathematics and have not changed since 1948.
+\end{techstatus}
+
+\begin{chemlens}
+Capacity behaves like the efficiency limit of a heat engine: it is set by the working conditions (temperature there, signal-to-noise ratio here) and not by cleverness of design; real machines approach it and never beat it. Where the analogy fails: the Carnot limit can be approached only with infinitely slow engines, whereas capacity is approached with infinitely long codes; and in communication the limit is a theorem about what \emph{codes can exist}, with no reference to any physical mechanism.
+\end{chemlens}
+
+\section{A Short Computer Lab}
+\label{sec:cc-lab}
+
+\lstinputlisting[caption={Capacities in closed form, by grid search and by Blahut--Arimoto; AWGN capacity and the Shannon limit.},label={lst:cc-lab}]{code/ch12_capacity.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+BSC capacity 1 - Hb(p)
+  p = 0.0   C = 1.0000
+  p = 0.01  C = 0.9192
+  p = 0.05  C = 0.7136
+  p = 0.1   C = 0.5310
+  p = 0.11  C = 0.5001
+  p = 0.2   C = 0.2781
+  p = 0.5   C = 0.0000
+BEC capacity 1 - e
+  e = 0.0   C = 1.0000
+  e = 0.1   C = 0.9000
+  e = 0.2   C = 0.8000
+  e = 0.5   C = 0.5000
+  e = 1.0   C = 0.0000
+Z channel: grid search gives C = 0.3219 at P(x=1) = 0.400
+           closed form log2(5/4) = 0.3219
+Blahut-Arimoto BSC(0.1)           C = 0.5310, best input = [0.500, 0.500]
+Blahut-Arimoto BEC(0.2)           C = 0.8000, best input = [0.500, 0.500]
+Blahut-Arimoto Z channel          C = 0.3219, best input = [0.600, 0.400]
+Blahut-Arimoto ternary symmetric  C = 0.6630, best input = [0.333, 0.333, 0.333]
+AWGN: B = 1 MHz, SNR = 10 dB -> C = 3.459 Mbit/s (3.459 bit/s/Hz)
+P/N0 = 1e6 Hz: capacity against bandwidth
+  B =     1e+05 Hz  C = 0.3459 Mbit/s
+  B =     1e+06 Hz  C = 1.0000 Mbit/s
+  B =     1e+07 Hz  C = 1.3750 Mbit/s
+  B =     1e+08 Hz  C = 1.4355 Mbit/s
+  B =     1e+09 Hz  C = 1.4420 Mbit/s
+  limit (P/N0) log2(e) = 1.4427 Mbit/s
+Minimum Eb/N0 = (2^eta - 1)/eta
+  eta = 8      Eb/N0 >=  31.8750 =   15.03 dB
+  eta = 4      Eb/N0 >=   3.7500 =    5.74 dB
+  eta = 2      Eb/N0 >=   1.5000 =    1.76 dB
+  eta = 1      Eb/N0 >=   1.0000 =    0.00 dB
+  eta = 0.5    Eb/N0 >=   0.8284 =   -0.82 dB
+  eta = 0.1    Eb/N0 >=   0.7177 =   -1.44 dB
+  eta = 0.01   Eb/N0 >=   0.6956 =   -1.58 dB
+  eta = 0.001  Eb/N0 >=   0.6934 =   -1.59 dB
+  limit ln 2 = 0.6931 = -1.59 dB
+Binary-input AWGN, SNR = A^2/sigma^2 = 2 R Eb/N0
+  SNR = -10 dB  C_binary = 0.0687  C_gauss = 0.5 log2(1+SNR) = 0.0688  C_hard = 0.0449
+  SNR =  -5 dB  C_binary = 0.1977  C_gauss = 0.5 log2(1+SNR) = 0.1982  C_hard = 0.1353
+  SNR =   0 dB  C_binary = 0.4859  C_gauss = 0.5 log2(1+SNR) = 0.5000  C_hard = 0.3689
+  SNR =   3 dB  C_binary = 0.7207  C_gauss = 0.5 log2(1+SNR) = 0.7913  C_hard = 0.6017
+  SNR =   6 dB  C_binary = 0.9119  C_gauss = 0.5 log2(1+SNR) = 1.1582  C_hard = 0.8420
+  SNR =  10 dB  C_binary = 0.9968  C_gauss = 0.5 log2(1+SNR) = 1.7297  C_hard = 0.9908
+R = 1/2, Gaussian input      : Eb/N0 =  0.00 dB
+R = 1/2, binary input, soft  : Eb/N0 =  0.19 dB
+R = 1/2, binary input, hard  : Eb/N0 =  1.77 dB
+uncoded BPSK at BER 1e-3 needs 6.79 dB (Volume 3)
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Capacity $\ChanCap=\max_{p(x)}\MI XY$ is a property of the channel matrix.
+    \item BSC: $1-\Hb(p)$; BEC: $1-e$; Z channel: $\log_2\tfrac54$; others by Blahut--Arimoto.
+    \item Gaussian channel: $\tfrac12\log_2(1+\mathrm{SNR})$ per real sample and $B\log_2(1+\mathrm{SNR})$ per second (sphere-packing argument; proof quoted).
+    \item With infinite bandwidth capacity tends to $1.4427\,P/N_0$.
+    \item Reliable communication needs $E_{\mathrm b}/N_0\ge(2^\eta-1)/\eta$, tending to $-1.59$ dB.
+    \item At rate $\tfrac12$: $0$ dB (Gaussian), $0.19$ dB (binary soft), $1.77$ dB (binary hard).
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Find the capacity of a BSC with $p=0.02$.
+
+\exercise[Warm-up] Find the capacity of a BEC with $e=0.3$.
+
+\exercise[Calculation] What is the largest crossover probability $p$ of a BSC for which a rate-$\tfrac12$ code can in principle work?
+
+\exercise[Calculation] Verify that at the optimum $q=0.4$ of the Z channel the divergence of row $x=1$ from $p(y)$ equals $\ChanCap$.
+
+\exercise[Calculation] A telephone line has $B=4$ kHz and SNR $=30$ dB. Find its capacity.
+
+\exercise[Calculation] What SNR in dB is needed for a spectral efficiency of $2$ bit/s/Hz?
+
+\exercise[Calculation] A link has $P/N_0=10^6$ Hz and $B=10$ MHz. Find $\ChanCap$ and compare with the infinite-bandwidth value.
+
+\exercise[Calculation] Find the minimum $E_{\mathrm b}/N_0$ in dB at $\eta=3$.
+
+\exercise[Concept] Why does a BSC with $p=1$ have capacity $1$ although every bit arrives wrong?
+
+\exercise[Lab] From the lab's rate-$\tfrac12$ results, how many dB does the hard decision cost compared with soft decisions at binary input?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{12.1:} $\Hb(0.02)=0.1414$, so $\ChanCap=0.8586$ bit per use.
+
+\textbf{12.2:} $1-0.3=0.7$ bit per use.
+
+\textbf{12.3:} Solve $1-\Hb(p)=\tfrac12$, $\Hb(p)=0.5$: $p=0.110$ (lab: $\ChanCap(0.11)=0.5001$).
+
+\textbf{12.4:} $p(y)=(0.8,0.2)$. $0.5\log_2\frac{0.5}{0.8}+0.5\log_2\frac{0.5}{0.2}=0.5(-0.6781)+0.5(1.3219)=0.3219=\log_2\frac54$.
+
+\textbf{12.5:} $30$ dB is $1000$, so $\ChanCap=4000\log_2(1001)=4000\times9.967=39\,869$ bit/s, about $39.9$ kbit/s.
+
+\textbf{12.6:} $\log_2(1+\mathrm{SNR})=2\Rightarrow\mathrm{SNR}=3$, that is $10\log_{10}3=4.77$ dB.
+
+\textbf{12.7:} $\ChanCap=10^7\log_2(1+0.1)=10^7(0.13750)=1.375$ Mbit/s. The limit is $1.4427$ Mbit/s, so this is $95.3\%$ of it.
+
+\textbf{12.8:} $(2^3-1)/3=7/3=2.333$, that is $3.68$ dB.
+
+\textbf{12.9:} The receiver knows that every bit is flipped and simply inverts it: $\Ent(Y\mid X)=0$ and $\MI XY=1$ for the uniform input. The formula gives $1-\Hb(1)=1-0=1$.
+
+\textbf{12.10:} $1.77-0.19=1.58$ dB.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Shannon's capacity theorems and the Gaussian channel are in \citet{shannon1948} and, with proofs, in \citet{cover2006}; \citet{mackay2003} has an accessible account. Hartley's earlier argument about rate and bandwidth is \citet{hartley1928}. Chapter~13 explains why capacity is the exact limit.

@@ -1,0 +1,254 @@
+\chapter{Arithmetic Coding}
+\label{ch:arithmetic-coding}
+
+\begin{prerequisites}
+Chapter~\ref{ch:source-coding-theorem} (source coding theorem, blocks), Chapter~\ref{ch:huffman-coding} (Huffman coding and its one-bit-per-symbol limit), and Volume~2, Chapter~5 on logarithms.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Encode a message as a shrinking interval of the number line.
+    \item Show that the final interval has width equal to the probability of the message.
+    \item Choose a binary codeword inside the interval and prove its length is below the information of the message $+\,2$ bits.
+    \item Decode a codeword back to the message.
+    \item Explain why arithmetic coding beats symbol-by-symbol Huffman coding for skewed sources, and what finite precision and adaptive models add.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Fractions of a Bit per Symbol}
+\label{sec:ar-motivation}
+
+\paragraph{The problem it solves.} Huffman coding (Chapter~\ref{ch:huffman-coding}) spends a whole number of bits on every symbol, so a source with $\Ent=0.469$ bit per symbol still costs $1$ bit per symbol unless we build a table of blocks. Arithmetic coding gives a \emph{single codeword to the whole message}, so the loss of up to one bit is paid once per message, not once per symbol.
+
+\paragraph{Terms.} A \emph{model} states the probability of each symbol (we use independent symbols with fixed probabilities first). The \emph{cumulative table} lists, for each symbol, the interval $[F_{\mathrm{lo}},F_{\mathrm{hi}})$ of the unit interval whose width is its probability; the intervals follow each other without gaps. A \emph{message interval} is the interval of the number line assigned to a whole message. A \emph{binary fraction} is a number $0.b_1b_2b_3\ldots$ in base two, equal to $b_1/2+b_2/4+b_3/8+\cdots$.
+
+\section{Encoding by Interval Subdivision}
+\label{sec:ar-encode}
+
+\paragraph{The idea.} Start with the interval $[0,1)$. To encode a symbol, cut the current interval into pieces whose widths are proportional to the symbol probabilities, and keep the piece belonging to the symbol that occurred. Repeat for every symbol. Any number in the final interval identifies the message.
+
+\paragraph{Update rule.} Let the current interval be $[\ell,h)$ with width $w=h-\ell$, and let the next symbol have cumulative interval $[F_{\mathrm{lo}},F_{\mathrm{hi}})$. The new interval is
+\begin{equation}
+  \ell'=\ell+w\,F_{\mathrm{lo}},\qquad h'=\ell+w\,F_{\mathrm{hi}},\qquad w'=w\,p(\text{symbol}).
+  \label{eq:ar-update}
+\end{equation}
+
+\paragraph{Worked example.} Use the model $A$: $\tfrac12$, $B$: $\tfrac3{10}$, $C$: $\tfrac15$, with cumulative intervals $A=[0,0.5)$, $B=[0.5,0.8)$, $C=[0.8,1)$. Encode $ACB$.
+
+\begin{workedexample}[Encoding $ACB$]
+Start: $[0,1)$, $w=1$.
+
+After $A$: $\ell'=0+1\cdot0=0$, $h'=0+1\cdot0.5=0.5$. Interval $[0,0.5)$, $w=0.5$.
+
+After $C$: $\ell'=0+0.5\cdot0.8=0.4$, $h'=0+0.5\cdot1=0.5$. Interval $[0.4,0.5)$, $w=0.1$.
+
+After $B$: $\ell'=0.4+0.1\cdot0.5=0.45$, $h'=0.4+0.1\cdot0.8=0.48$. Interval $[0.45,0.48)$, $w=0.03$.
+
+\emph{Check:} $0.03=\tfrac12\cdot\tfrac15\cdot\tfrac3{10}=p(A)\,p(C)\,p(B)$. Reverse the order of the letters and the width stays the same, since multiplication does not care about order, but the position changes: $BAC$ ends at $[0.62,0.65)$ (lab).
+\end{workedexample}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,every node/.style={font=\scriptsize}]
+\def\W{11}
+% bar 1
+\foreach \a/\b/\t/\c in {0/5.5/A/blue!12,5.5/8.8/B/gray!10,8.8/11/C/gray!10}{\draw[fill=\c] (\a,0) rectangle (\b,0.7); \node at ({(\a+\b)/2},0.35) {\t};}
+\node[above] at (0,0.7) {$0$}; \node[above] at (5.5,0.7) {$0.5$}; \node[above] at (8.8,0.7) {$0.8$}; \node[above] at (11,0.7) {$1$};
+\node[left] at (-0.2,0.35) {start};
+% bar 2: [0,0.5)
+\foreach \a/\b/\t/\c in {0/5.5/A/gray!10,5.5/8.8/B/gray!10,8.8/11/C/blue!12}{\draw[fill=\c] (\a,-1.9) rectangle (\b,-1.2); \node at ({(\a+\b)/2},-1.55) {\t};}
+\node[above] at (0,-1.2) {$0$}; \node[above] at (5.5,-1.2) {$0.25$}; \node[above] at (8.8,-1.2) {$0.4$}; \node[above] at (11,-1.2) {$0.5$};
+\node[left] at (-0.2,-1.55) {after $A$};
+\draw[dashed] (0,0) -- (0,-1.2); \draw[dashed] (5.5,0) -- (11,-1.2);
+% bar 3: [0.4,0.5)
+\foreach \a/\b/\t/\c in {0/5.5/A/gray!10,5.5/8.8/B/blue!12,8.8/11/C/gray!10}{\draw[fill=\c] (\a,-3.8) rectangle (\b,-3.1); \node at ({(\a+\b)/2},-3.45) {\t};}
+\node[above] at (0,-3.1) {$0.4$}; \node[above] at (5.5,-3.1) {$0.45$}; \node[above] at (8.8,-3.1) {$0.48$}; \node[above] at (11,-3.1) {$0.5$};
+\node[left] at (-0.2,-3.45) {after $AC$};
+\draw[dashed] (8.8,-1.9) -- (0,-3.1); \draw[dashed] (11,-1.9) -- (11,-3.1);
+% final marker
+\draw[red!70!black,thick,-{Stealth}] (5.84,-4.6) -- (5.84,-3.85);
+\node[red!70!black,align=left,text width=5.0cm,anchor=north west] at (5.9,-4.4) {codeword \texttt{0111010} $=0.453125$, inside the final interval $[0.45,0.48)$ of $ACB$};
+\end{tikzpicture}
+\caption{Encoding $ACB$ by interval subdivision. Each bar shows the current interval cut in the proportions $0.5:0.3:0.2$; the shaded piece is the symbol that occurred and is magnified to fill the next bar (dashed lines). The final interval is the middle piece of the last bar.}
+\label{fig:ar-intervals}
+\end{figure}
+
+\paragraph{Why width equals probability.} By \cref{eq:ar-update} each symbol multiplies the width by its probability, so after the message $x_1x_2\ldots x_n$,
+\begin{equation}
+  w=\prod_{i=1}^{n}p(x_i)=p(x_1\ldots x_n),\qquad \log_2\frac1w=\sum_i\log_2\frac1{p(x_i)}=\Info(x_1\ldots x_n).
+  \label{eq:ar-width}
+\end{equation}
+The information of $ACB$ is $\log_2(1/0.03)=5.059$ bit (lab). Different messages of the same length get disjoint intervals, because at each step the pieces do not overlap.
+
+\section{From an Interval to a Codeword}
+\label{sec:ar-codeword}
+
+\paragraph{The problem it solves.} The final interval is a pair of fractions, not a string of bits. We want a short bit string that identifies it.
+
+\paragraph{Construction.} Choose the length
+\begin{equation}
+  m=\Bigl\lceil\log_2\frac1w\Bigr\rceil+1
+  \label{eq:ar-m}
+\end{equation}
+and take the smallest binary fraction with $m$ digits that is not below $\ell$: $k=\lceil\ell\,2^m\rceil$, codeword $=$ the $m$-digit binary form of $k$, value $v=k/2^m$.
+
+\paragraph{Why it lies inside the interval, derived.} Since $k=\lceil\ell2^m\rceil$ we have $\ell2^m\le k<\ell2^m+1$, so
+\[
+  \ell\le\frac k{2^m}<\ell+\frac1{2^m}.
+\]
+More: the whole cell $[k/2^m,\,(k+1)/2^m)$ satisfies $(k+1)/2^m<\ell+2/2^m=\ell+2^{1-m}$. From \cref{eq:ar-m}, $m\ge\log_2(1/w)+1$, so $2^{1-m}\le w$, hence $(k+1)/2^m<\ell+w=h$. The cell of the codeword therefore lies entirely inside the message interval.
+
+\paragraph{Why the code is prefix-free.} A codeword stands for all numbers that start with its bits, which is exactly the cell $[k/2^m,(k+1)/2^m)$. Cells of two different messages (of the same length, or ended by an end-of-message symbol) lie inside disjoint intervals, so they are disjoint, and a cell of one codeword never contains that of another: no codeword is the beginning of another.
+
+\paragraph{Length.} From \cref{eq:ar-m}, $m<\log_2(1/w)+2=\Info(\text{message})+2$. Averaging over all messages of $n$ symbols, whose mean information is $n\Ent(X)$ (by \cref{eq:en-ext}),
+\begin{equation}
+  \Ent(X)\le\frac{\bar m}n<\Ent(X)+\frac2n.
+  \label{eq:ar-length}
+\end{equation}
+The lower bound is the source coding theorem. Compare with the Huffman code on blocks of $n$: there the excess is also below $1/n$ but the table has $2^n$ entries; here no table is needed.
+
+\begin{keyresult}
+\textbf{Arithmetic coding.} The message interval has width $p(\text{message})$. A codeword of $m=\lceil\log_2(1/w)\rceil+1$ bits identifies it, and $m<\Info(\text{message})+2$. The average length per symbol is below $\Ent+2/n$.
+\end{keyresult}
+
+\paragraph{Examples.} For $ACB$: $w=0.03$, $\log_2(1/w)=5.059$, $m=6+1=7$, $k=\lceil0.45\cdot128\rceil=\lceil57.6\rceil=58$, codeword $0111010$, value $58/128=0.453125$; and $59/128=0.4609\le0.48$ as promised. For $BAC$ the interval is $[0.62,0.65)$, $m=7$, $k=\lceil79.36\rceil=80$, codeword $1010000$. For $AAAAA$: $w=2^{-5}$ exactly, $m=5+1=6$, codeword $000000$. For $CCCCC$: $w=0.2^5=0.00032$, information $11.610$ bit, $m=13$, codeword $1111111111110$ (lab).
+
+\begin{sanitycheck}
+Decode the value $0.453125$ by hand. It lies in $[0.0,0.5)$ so the first symbol is $A$; rescale: $(0.453125-0)/0.5=0.90625$, which lies in $[0.8,1)$, so the second symbol is $C$; rescale: $(0.90625-0.8)/0.2=0.53125$, which lies in $[0.5,0.8)$, so the third symbol is $B$. \emph{The message $ACB$ is recovered.}
+\end{sanitycheck}
+
+\section{Decoding}
+\label{sec:ar-decode}
+
+\paragraph{Procedure.} The decoder knows the model and the value $v$ of the codeword. For each symbol: find the cumulative interval that contains $v$, output its symbol, and replace $v$ by $(v-F_{\mathrm{lo}})/p$. The sanity check above is exactly this loop.
+
+\paragraph{Where to stop.} The value $0$ lies in the interval of $A$, of $AA$, of $AAA$, and so on, so the decoder must be told when to stop: either the message length is sent first, or the alphabet has an extra \emph{end-of-message} symbol of small probability. The cost is a fraction of a bit.
+
+\begin{commonmistake}
+\textbf{Taking the codeword as a bit-by-bit lookup.} Each decoded symbol consumes a \emph{fraction} of a bit, not a whole number. In the $ACB$ example, $A$ costs $1$ bit of information, $C$ costs $2.32$ bit, and $B$ costs $1.74$ bit. The decoder must keep the interval, not just count bits.
+\end{commonmistake}
+
+\section{A Skewed Source: the Reward}
+\label{sec:ar-skewed}
+
+\paragraph{Numbers.} A binary source has $P(1)=0.1$, $\Ent=0.4690$. A random sequence of $n=200$ bits (seed $8$) contains $20$ ones, so its information is $20\log_2\frac1{0.1}+180\log_2\frac1{0.9}=93.80$ bit, equal to $n\Ent$. The arithmetic coder produces $95$ bits ($0.4750$ bit per symbol), exactly $\lceil93.80\rceil+1$, and decodes it back correctly. Huffman coding symbol by symbol needs $200$ bits. The saving is a factor $2.1$ (lab).
+
+\begin{sanitycheck}
+The code length $95$ lies in $[93.80,\,95.80)$ as \cref{eq:ar-length} demands. The excess of $1.2$ bit is paid once per message: doubling the message length to $400$ would add at most $2$ bits to about $188$, not another $1.2$.
+\end{sanitycheck}
+
+\section{Making It Practical}
+\label{sec:ar-practical}
+
+\paragraph{Finite precision.} The interval is exact in our lab (rational numbers), but real coders keep $\ell$ and $h$ as integers of fixed size, say $32$ bits. When the leading bits of $\ell$ and $h$ agree, those bits can never change again: they are sent out, and both numbers are shifted left (the interval is doubled in size). A special rule handles the rare case when $\ell$ and $h$ straddle one half for a long time. The loss from rounding the probabilities to integer counts is tiny; we do not derive it, and quote it without proof. This is called a \emph{range coder} in its integer form.
+
+\paragraph{Adaptive models.} The coder and the model are separate. The model may change as the message goes on: start with a count of $1$ for each symbol, and after each symbol add $1$ to its count; the probability is the count divided by the total. For a binary source and the message $001$ the probabilities used are $P(0)=\tfrac12$, then $P(0)=\tfrac23$, then $P(1)=\tfrac14$. The width is $\tfrac12\cdot\tfrac23\cdot\tfrac14=\tfrac1{12}$, so the message costs $\log_212=3.585$ bit. With the true probabilities $P(1)=\tfrac13$ known in advance it would cost $\log_2\frac{27}4=2.755$ bit. The $0.83$ bit difference is the price of learning the statistics. The decoder runs the same counts, so no table is sent.
+
+\begin{intuition}
+Think of the interval as a ruler that is marked in proportion to probabilities. A probable symbol keeps a big piece of the ruler, so the interval shrinks only a little and costs only a fraction of a bit; an improbable symbol keeps a thin sliver and costs many bits. The total cost is the number of times the ruler has to be halved before the final piece is found.
+\end{intuition}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Binary arithmetic coding is used in the entropy-coding stage of several video formats; H.264/AVC and HEVC have an adaptive binary arithmetic coder (CABAC), and JPEG~2000 uses a related binary coder. The exact rules of those coders are defined in their standards and are not covered here. A later volume goes further into how coded video is packaged for transport.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:ar-lab}
+
+\lstinputlisting[caption={Exact arithmetic coding with fractions: encode, choose a codeword, decode.},label={lst:ar-lab}]{code/ch08_arithmetic.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+A: p = 0.50, interval [0.00, 0.50)
+B: p = 0.30, interval [0.50, 0.80)
+C: p = 0.20, interval [0.80, 1.00)
+message ACB:
+  after A: [0.000000, 0.500000)  width 0.500000
+  after C: [0.400000, 0.500000)  width 0.100000
+  after B: [0.450000, 0.480000)  width 0.030000
+  information 5.059 bit; ceil(info)+1 = 7; codeword 0111010 (7 bits); decoded ACB
+message BAC:
+  after B: [0.500000, 0.800000)  width 0.300000
+  after A: [0.500000, 0.650000)  width 0.150000
+  after C: [0.620000, 0.650000)  width 0.030000
+  information 5.059 bit; ceil(info)+1 = 7; codeword 1010000 (7 bits); decoded BAC
+message AAAAA:
+  after A: [0.000000, 0.500000)  width 0.500000
+  after A: [0.000000, 0.250000)  width 0.250000
+  after A: [0.000000, 0.125000)  width 0.125000
+  after A: [0.000000, 0.062500)  width 0.062500
+  after A: [0.000000, 0.031250)  width 0.031250
+  information 5.000 bit; ceil(info)+1 = 6; codeword 000000 (6 bits); decoded AAAAA
+message CCCCC:
+  after C: [0.800000, 1.000000)  width 0.200000
+  after C: [0.960000, 1.000000)  width 0.040000
+  after C: [0.992000, 1.000000)  width 0.008000
+  after C: [0.998400, 1.000000)  width 0.001600
+  after C: [0.999680, 1.000000)  width 0.000320
+  information 11.610 bit; ceil(info)+1 = 13; codeword 1111111111110 (13 bits); decoded CCCCC
+n = 200, ones = 20
+information of this sequence: 93.80 bit; n H = 93.80 bit
+arithmetic code: 95 bits (0.4750 bit/symbol); round trip ok: True
+symbol-by-symbol Huffman: 200 bits (1.0000 bit/symbol)
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Encode a message as the interval $[\ell,h)$ reached by repeatedly cutting in proportion to probabilities; the width is the product of the symbol probabilities.
+    \item A codeword of $m=\lceil\log_2(1/w)\rceil+1$ bits lies inside the interval; $m<\Info+2$.
+    \item The loss over the entropy is $2/n$ bit per symbol, paid once per message, with no block table.
+    \item Decoding: find the symbol interval containing the value, rescale, repeat; the decoder needs to know when to stop.
+    \item Real coders use integer arithmetic with renormalisation, and the model may adapt as the message is read.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] With the model of this chapter ($A$: $0.5$, $B$: $0.3$, $C$: $0.2$) find the interval of $BA$ and its information.
+
+\exercise[Calculation] Find the codeword for $BA$ using \cref{eq:ar-m}.
+
+\exercise[Calculation] Find the interval, the information and the codeword for $CA$.
+
+\exercise[Calculation] Find the interval and the information of $AAB$, and its codeword.
+
+\exercise[Calculation] The model is $A$: $0.4$, $B$: $0.3$, $C$: $0.2$, $D$: $0.1$. Find the interval, the information and the codeword for $BD$.
+
+\exercise[Calculation] With the three-symbol model, decode the first three symbols from the value $0.6$.
+
+\exercise[Calculation] A binary source with $P(1)=0.1$ emits $100$ zeros. How many bits does the arithmetic coder need at most, and how many does symbol-by-symbol Huffman coding need?
+
+\exercise[Concept] Why must the decoder be told where the message ends?
+
+\exercise[Concept] Why does the interval width equal the product of the symbol probabilities, and why does that make the codeword length about equal to the information?
+
+\exercise[Lab] In the lab's last part the information is $93.80$ bit and the code is $95$ bit. Show that this follows from \cref{eq:ar-m}.
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{8.1:} After $B$: $[0.5,0.8)$, $w=0.3$. After $A$ (cumulative $[0,0.5)$): $[0.5,\,0.5+0.3\cdot0.5)=[0.5,0.65)$, $w=0.15$. Information $\log_2(1/0.15)=2.737$ bit.
+
+\textbf{8.2:} $m=\lceil2.737\rceil+1=4$, $k=\lceil0.5\cdot16\rceil=8$, codeword $1000$, value $0.5$; $9/16=0.5625\le0.65$.
+
+\textbf{8.3:} After $C$: $[0.8,1)$; after $A$: $[0.8,0.9)$, $w=0.1$. Information $3.322$ bit, $m=4+1=5$, $k=\lceil0.8\cdot32\rceil=\lceil25.6\rceil=26=11010_2$; codeword $11010$, value $0.8125$; $27/32=0.84375\le0.9$.
+
+\textbf{8.4:} $AA$: $[0,0.25)$; then $B$ (cumulative $[0.5,0.8)$): $[0.125,0.2)$, $w=0.075=0.5\cdot0.5\cdot0.3$. Information $3.737$ bit, $m=4+1=5$, $k=\lceil0.125\cdot32\rceil=4$, codeword $00100$.
+
+\textbf{8.5:} Cumulative intervals $A=[0,0.4)$, $B=[0.4,0.7)$, $C=[0.7,0.9)$, $D=[0.9,1)$. After $B$: $[0.4,0.7)$, $w=0.3$; after $D$: $[0.4+0.3\cdot0.9,\,0.7)=[0.67,0.7)$, $w=0.03$. Information $5.059$ bit, $m=7$, $k=\lceil0.67\cdot128\rceil=\lceil85.76\rceil=86=1010110_2$; codeword $1010110$, value $0.671875$; $87/128=0.6797\le0.7$.
+
+\textbf{8.6:} $0.6\in[0.5,0.8)$: $B$; rescaled $(0.6-0.5)/0.3=0.3333\in[0,0.5)$: $A$; rescaled $0.6667\in[0.5,0.8)$: $B$. Message $BAB$. Check: $BAB$ has interval $[0.575,0.62)\ni0.6$.
+
+\textbf{8.7:} Information $=100\log_2(1/0.9)=15.20$ bit, so $m=16+1=17$ bits at most. Huffman: one bit per symbol, $100$ bits.
+
+\textbf{8.8:} The value $0$ (and many others) lies in the interval of $A$, $AA$, $AAA$, \ldots: the intervals are nested, so the bits alone do not say how many symbols to decode. Send the length, or add an end-of-message symbol.
+
+\textbf{8.9:} Each symbol keeps the fraction $p(x_i)$ of the interval, so the widths multiply. Then $-\log_2w=\sum\log_2\frac1{p(x_i)}$ is the information of the message, and the codeword needs about that many bits (plus $1$ for the ceiling and $1$ more so that the whole cell fits).
+
+\textbf{8.10:} $\log_2(1/w)=93.80$, so $m=\lceil93.80\rceil+1=94+1=95$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Arithmetic coding goes back to ideas of Elias and was made practical in the 1970s and 1980s; the derivation of the length bound is in \citet{cover2006}, and \citet{mackay2003} has a clear chapter with an adaptive-model example. Chapter~9 turns to a different kind of source, one with long runs.

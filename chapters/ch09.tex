@@ -1,0 +1,243 @@
+\chapter{Run-Length Encoding}
+\label{ch:run-length-encoding}
+
+\begin{prerequisites}
+Chapter~\ref{ch:entropy} (entropy, $\Hb$), Chapter~\ref{ch:joint-and-conditional-entropy} (conditional entropy and the chain rule), Chapter~\ref{ch:huffman-coding} (Huffman coding), and Volume~2, Chapter~16 (conditional probability).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Run-length encode a line of two-colour pixels and decode it.
+    \item Say when run-length encoding saves bits and when it makes the data larger.
+    \item Model a line of pixels as a two-state Markov source and find its entropy rate.
+    \item Show that the run lengths are geometrically distributed and find their entropy.
+    \item Show that ideal coding of the run lengths reaches the entropy rate of the source.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Sources with Memory}
+\label{sec:rl-motivation}
+
+\paragraph{The problem it solves.} The codes of Chapters~\ref{ch:source-coding-theorem}--\ref{ch:arithmetic-coding} treat every symbol as independent of the last. A line from a scanned page does not behave like that: a white pixel is almost always followed by another white pixel. Coding each pixel on its own with probability $P(\text{white})$ throws this memory away and wastes bits. Run-length encoding (RLE) keeps it: instead of the pixels it sends the \emph{lengths of the runs}.
+
+\paragraph{Terms.} A \emph{run} is a maximal stretch of equal symbols. Its \emph{length} is the number of symbols in it. A \emph{pixel} is one picture element, here either white ($W$) or black ($B$). A \emph{scan line} is one row of pixels. A \emph{counter} is the fixed number of bits used to write a run length.
+
+\section{The Basic Method}
+\label{sec:rl-basic}
+
+\paragraph{Procedure.} Read the line from left to right and write down the length of each run. Colours alternate, so the colours need not be sent, only the colour of the first run. By convention the first run is white; a line that starts with black begins with a white run of length $0$. To decode, write out the runs in turn, alternating colours.
+
+\paragraph{Worked example.} The line of $40$ pixels in \cref{fig:rl-line} has the runs $W10$, $B3$, $W14$, $B2$, $W11$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.27cm,y=0.27cm]
+\foreach \i in {0,...,9}{\draw[fill=white] (\i,0) rectangle +(1,1);}
+\foreach \i in {10,...,12}{\draw[fill=black] (\i,0) rectangle +(1,1);}
+\foreach \i in {13,...,26}{\draw[fill=white] (\i,0) rectangle +(1,1);}
+\foreach \i in {27,28}{\draw[fill=black] (\i,0) rectangle +(1,1);}
+\foreach \i in {29,...,39}{\draw[fill=white] (\i,0) rectangle +(1,1);}
+\draw[decorate,decoration={brace,mirror,amplitude=3pt}] (0,-0.3) -- node[below,font=\scriptsize] {$W10$} (10,-0.3);
+\draw[decorate,decoration={brace,mirror,amplitude=3pt}] (10,-0.3) -- node[below,font=\scriptsize] {$B3$} (13,-0.3);
+\draw[decorate,decoration={brace,mirror,amplitude=3pt}] (13,-0.3) -- node[below,font=\scriptsize] {$W14$} (27,-0.3);
+\draw[decorate,decoration={brace,mirror,amplitude=3pt}] (27,-0.3) -- node[below,font=\scriptsize] {$B2$} (29,-0.3);
+\draw[decorate,decoration={brace,mirror,amplitude=3pt}] (29,-0.3) -- node[below,font=\scriptsize] {$W11$} (40,-0.3);
+\end{tikzpicture}
+\caption{A scan line of $40$ pixels and its five runs. Black runs are short and white runs are long.}
+\label{fig:rl-line}
+\end{figure}
+
+\begin{workedexample}[RLE of one scan line]
+Raw: $40$ pixels at $1$ bit each is $40$ bit. Runs: $10,3,14,2,11$, five numbers. The longest is $14$, which fits in $4$ bits, but a fixed counter must allow for longer lines; with $6$-bit counters (values up to $63$) the cost is $5\times6=30$ bit. Compression ratio $40/30=1.33$ (lab).
+\end{workedexample}
+
+\paragraph{When it fails.} The line $WBWBWB\ldots$ of $40$ pixels has $40$ runs of length $1$, so RLE with $6$-bit counters needs $240$ bit: $6.0$ times \emph{more} than the raw $40$ bit (lab).
+
+\begin{commonmistake}
+\textbf{Believing that RLE always compresses.} It saves bits only when the average run is longer than the counter size in bits. With $b$-bit counters, a pixel costs $b/\bar r$ bit on average, where $\bar r$ is the mean run length of both colours together; this is below the raw $1$ bit only if $\bar r>b$. For $6$-bit counters and the line above, $\bar r=40/5=8>6$: it works, but only just. For the alternating line $\bar r=1<6$: it fails.
+\end{commonmistake}
+
+\section{A Model for the Pixels: a Two-State Markov Source}
+\label{sec:rl-markov}
+
+\paragraph{The problem it solves.} To say how much RLE \emph{can} save we need a model with memory. The simplest has two states, white and black, and the next pixel depends only on the present one (this is called the \emph{Markov} property).
+
+\paragraph{The model.} After a white pixel, the next is white with probability $p_{ww}$ and black with probability $1-p_{ww}$. After a black pixel, the next is black with probability $p_{bb}$ and white with probability $1-p_{bb}$. We use $p_{ww}=0.95$ and $p_{bb}=0.80$: strong stickiness.
+
+\paragraph{Long-run fractions, derived.} Let $\pi_w$ and $\pi_b=1-\pi_w$ be the long-run fractions of white and black pixels. In a long line, the number of white-to-black changes must equal the number of black-to-white changes, so
+\[
+  \pi_w(1-p_{ww})=\pi_b(1-p_{bb}).
+\]
+Substituting $\pi_b=1-\pi_w$ and solving:
+\begin{align*}
+  \pi_w(1-p_{ww})&=(1-\pi_w)(1-p_{bb})\\
+  \Rightarrow\ \pi_w&=\frac{1-p_{bb}}{(1-p_{ww})+(1-p_{bb})}=\frac{0.20}{0.05+0.20}=0.8,\qquad\pi_b=0.2.
+\end{align*}
+
+\paragraph{Entropy rate, derived.} The \emph{entropy rate} is the entropy per pixel of a long line, \[\Ent_{\mathrm{rate}}=\lim_{n\to\infty}\frac{\Ent(X_1,\dots,X_n)}n.\] By the chain rule (Chapter~\ref{ch:joint-and-conditional-entropy}) $\Ent(X_1,\dots,X_n)=\Ent(X_1)+\sum_{i=2}^{n}\Ent(X_i\mid X_1,\dots,X_{i-1})$, and by the Markov property each term equals $\Ent(X_i\mid X_{i-1})$, which in the long run is the entropy of the next pixel given the present one, averaged over the present state:
+\begin{equation}
+  \Ent_{\mathrm{rate}}=\pi_w\,\Hb(1-p_{ww})+\pi_b\,\Hb(1-p_{bb}).
+  \label{eq:rl-rate}
+\end{equation}
+The first term of the chain rule, $\Ent(X_1)$, is a single fixed number and vanishes after division by $n$. Numerically $\Hb(0.05)=0.2864$ and $\Hb(0.20)=0.7219$, so
+\[
+  \Ent_{\mathrm{rate}}=0.8\times0.2864+0.2\times0.7219=0.2291+0.1444=0.3735\text{ bit per pixel}.
+\]
+If we had ignored the memory and coded each pixel on its own with $P(W)=0.8$, the entropy would be $\Hb(0.8)=0.7219$ bit per pixel: the memory halves the cost.
+
+\begin{sanitycheck}
+Two limiting cases. If $p_{ww}=p_{bb}=0.5$ the next pixel is a fair coin whatever the present one is, so $\Ent_{\mathrm{rate}}$ must be $1$: \cref{eq:rl-rate} gives $\tfrac12\Hb(0.5)+\tfrac12\Hb(0.5)=1$. If $p_{ww}=p_{bb}=1$ the line never changes and there is nothing to send: $\Hb(0)=0$. \emph{Both agree.}
+\end{sanitycheck}
+
+\section{The Run Lengths}
+\label{sec:rl-runs}
+
+\paragraph{Distribution of a run, derived.} A white run has length $r$ when the pixel stays white $r-1$ times and then changes. With $q_w=1-p_{ww}=0.05$,
+\begin{equation}
+  P(R=r)=p_{ww}^{\,r-1}\,q_w,\qquad r=1,2,3,\dots
+  \label{eq:rl-geom}
+\end{equation}
+This is the \emph{geometric distribution}. The probabilities add to $q_w\sum_{r\ge1}p_{ww}^{r-1}=q_w/(1-p_{ww})=1$. The mean length is $1/q_w$ (a sum quoted without proof, the standard result for the geometric distribution), so white runs average $1/0.05=20$ pixels and black runs $1/0.20=5$ pixels; the lab's simulation gives $19.61$ and $5.28$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\textwidth,height=5.8cm,xlabel={run length $r$},ylabel={$P(R=r)$},xmin=0,xmax=31,ymin=0,ymax=0.22,grid=major,grid style={gray!25},legend style={font=\scriptsize,at={(0.97,0.97)},anchor=north east}]
+\addplot+[ycomb,thick,blue!70!black,mark=*,mark size=1.2pt,domain=1:30,samples=30] {0.05*0.95^(x-1)};
+\addplot+[ycomb,thick,red!70!black,mark=square*,mark size=1.2pt,domain=1:30,samples=30] {0.2*0.8^(x-1)};
+\legend{{white, $p_{ww}=0.95$},{black, $p_{bb}=0.80$}}
+\end{axis}
+\end{tikzpicture}
+\caption{Run-length distributions of the two colours, \cref{eq:rl-geom}. Black runs are short and concentrated near $1$ (the peak is $0.2$); white runs are spread over tens of pixels (the peak is only $0.05$).}
+\label{fig:rl-geom}
+\end{figure}
+
+\paragraph{Entropy of a run, derived.} Write $q=1-p_{\mathrm{stay}}$. Then $-\log_2P(R=r)=-\log_2q-(r-1)\log_2(1-q)$, and averaging over $r$ with mean $1/q$:
+\begin{align*}
+  \Ent(R)&=-\log_2q-\Bigl(\frac1q-1\Bigr)\log_2(1-q)\\
+  &=\frac{-q\log_2q-(1-q)\log_2(1-q)}{q}=\frac{\Hb(q)}q,
+\end{align*}
+using $\tfrac1q-1=\tfrac{1-q}q$. For white, $q=0.05$: $\Hb(0.05)/0.05=0.2864/0.05=5.728$ bit. For black, $q=0.20$: $0.7219/0.20=3.610$ bit (lab).
+
+\paragraph{The result.} Colours alternate, so a white run is always followed by a black one. An average white-plus-black pair has $20+5=25$ pixels and, with ideal coding of each run length, $5.728+3.610=9.338$ bit. Per pixel,
+\[
+  \frac{9.338}{25}=0.3735\text{ bit}=\Ent_{\mathrm{rate}}.
+\]
+
+\begin{keyresult}
+\textbf{RLE reaches the entropy rate.} For a two-state Markov source, coding the white and black run lengths with their own ideal (entropy-matched) codes costs $\Hb(q_w)/q_w+\Hb(q_b)/q_b$ bit per pair of runs, which per pixel equals the entropy rate $\pi_w\Hb(q_w)+\pi_b\Hb(q_b)$. Nothing is lost by converting pixels to runs.
+\end{keyresult}
+
+\begin{sanitycheck}
+Two independent calculations, one from pixel probabilities \cref{eq:rl-rate} and one from run lengths \cref{eq:rl-geom}, both give $0.3735$ bit per pixel. They agree because $\pi_w=20/25$ and $\pi_b=5/25$: the fraction of pixels of each colour is its share of the mean pair length.
+\end{sanitycheck}
+
+\begin{intuition}
+A pixel in the middle of a long white run is almost completely predictable: only the rare change costs bits. RLE concentrates the cost on exactly those moments. The surprise in the line is where the runs \emph{end}, not the pixels inside them.
+\end{intuition}
+
+\section{Coding the Run Lengths in Practice}
+\label{sec:rl-practice}
+
+\paragraph{Fixed counters.} The simplest scheme writes every run in the same number of bits. In the lab, a line of $20\,000$ pixels has $1607$ runs, so $6$-bit counters cost $1607\times6=9642$ bit, that is $0.4821$ bit per pixel against the entropy rate $0.3735$. The longest white run was $127$ pixels, above $63$, so a real counter would need an escape mechanism for long runs.
+
+\paragraph{Huffman on the run lengths.} Count how often each length occurs, separately for white and black, and build a Huffman code (Chapter~\ref{ch:huffman-coding}) for each. The lab does this: the white runs have $89$ distinct lengths at $5.632$ bit per run, the black runs have $28$ distinct lengths at $3.699$ bit per run, and the total is $7498$ bit, that is $0.3749$ bit per pixel. This is $0.4\%$ above the entropy rate $0.3735$, and the raw cost is $1$ bit per pixel.
+
+\begin{sanitycheck}
+The measured $5.632$ and $3.699$ bit per run are slightly below the geometric-model entropies $5.728$ and $3.610$ for white, above for black; the sample is only about $800$ runs of each colour, so the match to within $0.1$ bit is as expected. The code length $0.3749$ is above $0.3735$, as it must be (it cannot beat the entropy rate). \emph{Consistent.}
+\end{sanitycheck}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Run-length coding followed by Huffman coding of run lengths, with separate tables for white and black runs and special codes for long runs, is the one-dimensional method of the Group~3 fax standard (ITU-T T.4), to the best of my knowledge still in legacy use; I do not reproduce its tables here. Run lengths of zeros also appear inside baseline JPEG, which codes ``a run of zeros followed by a non-zero value'' as a single symbol. A later volume goes further into how such data are carried over networks.
+\end{techstatus}
+
+\begin{chemlens}
+Think of a long run of white pixels as a long stretch of calm water: nothing to report until a ripple appears. RLE reports only the ripples and the time between them. Where the analogy fails: ripples in water are a physical response to a disturbance, while a change of pixel colour in a document is simply a feature of the page, with no cause we need to know.
+\end{chemlens}
+
+\section{A Short Computer Lab}
+\label{sec:rl-lab}
+
+\lstinputlisting[caption={Run-length encoding by hand, its failure case, and the Markov-source model.},label={lst:rl-lab}]{code/ch09_run_length.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+scan line of 40 pixels: 5 runs
+runs: W10 B3 W14 B2 W11
+raw: 40 bit; run lengths in 6-bit counters, first colour implied: 30 bit; ratio 1.33
+round trip ok: True
+alternating line: 40 pixels, 40 runs -> 240 bit (6.0 times larger than raw)
+stay probabilities: white 0.95, black 0.8
+stationary P(white) = 0.8000; entropy rate = 0.3735 bit/pixel
+mean run length: white 20.0, black 5.0
+entropy per run: white 5.728 bit, black 3.610 bit
+simulated 20000 pixels: 1607 runs; white pixels 0.7882
+mean run length: white 19.61, black 5.28
+round trip ok: True
+white: 804 runs, 89 distinct lengths, 5.632 bit/run
+black: 803 runs, 28 distinct lengths, 3.699 bit/run
+RLE + Huffman: 7498 bit = 0.3749 bit/pixel; entropy rate 0.3735; raw 1.0000
+RLE + fixed 6-bit counters: 0.4821 bit/pixel (run lengths above 63 would need an escape)
+longest runs: white 127, black 32
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item RLE replaces a line by the lengths of its runs; colours alternate, so only the first colour is needed.
+    \item It saves bits only if the mean run is longer than the counter size in bits; otherwise the data grow.
+    \item A two-state Markov source has entropy rate $\pi_w\Hb(1-p_{ww})+\pi_b\Hb(1-p_{bb})$, well below the cost $\Hb(\pi_w)$ of coding pixels independently.
+    \item Run lengths are geometric with entropy $\Hb(q)/q$; coding them ideally reaches the entropy rate exactly.
+    \item In practice: Huffman codes on run lengths, separate tables per colour, escapes for long runs.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Run-length encode $WWWWWBBWWWWWWWB$ ($15$ pixels). How many bits do $4$-bit counters need, and does RLE help?
+
+\exercise[Warm-up] For $p_{\mathrm{stay}}=0.9$ and for $p_{\mathrm{stay}}=0.5$, what are the mean run lengths?
+
+\exercise[Calculation] A run has $q=1-p_{\mathrm{stay}}=0.1$. Find its entropy $\Hb(q)/q$.
+
+\exercise[Calculation] A source has $p_{ww}=0.9$ and $p_{bb}=0.6$. Find $\pi_w$, $\pi_b$ and the entropy rate.
+
+\exercise[Calculation] For the source of the previous exercise, find the entropy of the white and of the black runs, the mean pair length in pixels, and show that the bits per pixel equal the entropy rate.
+
+\exercise[Calculation] For the same source, what is the entropy per pixel if the pixels are coded independently with $P(W)=\pi_w$, and how much does the memory save?
+
+\exercise[Calculation] With $8$-bit counters, how long must the mean run (both colours together) be before RLE beats the raw $1$ bit per pixel?
+
+\exercise[Concept] Why does the alternating line $WBWB\ldots$ cost more after RLE than before?
+
+\exercise[Concept] How does a line that begins with a black pixel get encoded under the convention of Section~\ref{sec:rl-basic}?
+
+\exercise[Lab] In the lab, $1607$ runs are coded with $6$-bit counters on $20\,000$ pixels. Verify the $0.4821$ bit per pixel, and say what the break-even rule of Section~\ref{sec:rl-basic} predicts for the mean run.
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{9.1:} Runs $W5,B2,W7,B1$. Four runs at $4$ bits $=16$ bit against $15$ raw: RLE does \emph{not} help (ratio $0.94$). The mean run is $15/4=3.75<4$.
+
+\textbf{9.2:} Mean $=1/q$: $1/0.1=10$ pixels; $1/0.5=2$ pixels.
+
+\textbf{9.3:} $\Hb(0.1)=0.4690$, so $\Ent(R)=0.4690/0.1=4.690$ bit.
+
+\textbf{9.4:} $\pi_w=(1-p_{bb})/[(1-p_{ww})+(1-p_{bb})]=0.4/(0.1+0.4)=0.8$, $\pi_b=0.2$. Entropy rate $=0.8\,\Hb(0.1)+0.2\,\Hb(0.4)=0.8(0.4690)+0.2(0.9710)=0.3752+0.1942=0.5694$ bit per pixel.
+
+\textbf{9.5:} White: $q_w=0.1$, $\Hb(0.1)/0.1=4.690$ bit, mean $10$. Black: $q_b=0.4$, $\Hb(0.4)/0.4=0.9710/0.4=2.427$ bit, mean $2.5$. Pair: $7.118$ bit for $12.5$ pixels, $7.118/12.5=0.5694$ bit per pixel, equal to the entropy rate.
+
+\textbf{9.6:} $\Hb(0.8)=0.7219$ bit per pixel, so the memory saves $0.7219-0.5694=0.1525$ bit per pixel, a $21\%$ reduction.
+
+\textbf{9.7:} A pixel costs $8/\bar r$ bit, which is below $1$ when $\bar r>8$ pixels.
+
+\textbf{9.8:} Every pixel is its own run of length $1$, which still needs a whole counter (for example $6$ bit) instead of one bit, so the line grows by the counter size.
+
+\textbf{9.9:} Begin with a white run of length $0$, then the black run, and so on.
+
+\textbf{9.10:} $1607\times6=9642$ bit; $9642/20000=0.4821$ bit per pixel. The mean run over both colours is $20000/1607=12.45$ pixels, and $6/12.45=0.4821$, the same calculation seen through the mean run. Break-even needs $\bar r>6$, which is satisfied.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Entropy rates of Markov sources and the chain rule used here are treated in \citet{cover2006}. The fax standards and their code tables are in the ITU-T recommendations T.4 and T.6, which should be consulted directly. Chapter~10 leaves source coding and begins the study of channels.

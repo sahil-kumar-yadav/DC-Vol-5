@@ -15,13 +15,13 @@ Writing batches: 1-6, 7-13, 14-20, 21-27, 28-34, 35-40.
 | 4 | Joint and Conditional Entropy | Draft |
 | 5 | Mutual Information | Draft |
 | 6 | Source Coding Theorem | Draft |
-| 7 | Huffman Coding | Planned |
-| 8 | Arithmetic Coding | Planned |
-| 9 | Run-Length Encoding | Planned |
-| 10 | Channel Models | Planned |
-| 11 | Discrete Memoryless Channels | Planned |
-| 12 | Channel Capacity | Planned |
-| 13 | Noisy Channel Coding Theorem | Planned |
+| 7 | Huffman Coding | Draft |
+| 8 | Arithmetic Coding | Draft |
+| 9 | Run-Length Encoding | Draft |
+| 10 | Channel Models | Draft |
+| 11 | Discrete Memoryless Channels | Draft |
+| 12 | Channel Capacity | Draft |
+| 13 | Noisy Channel Coding Theorem | Draft |
 | 14 | Redundancy and Error Protection | Planned |
 | 15 | Hamming Distance | Planned |
 | 16 | Minimum Distance and Error-Correction Capability | Planned |
