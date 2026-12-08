@@ -1,0 +1,246 @@
+\chapter{Hamming Codes}
+\label{ch:hamming-codes}
+
+\begin{prerequisites}
+Chapters~\ref{ch:generator-and-parity-check-matrices} and~\ref{ch:syndrome-decoding} ($H$, syndromes, coset leaders) and the sphere-packing bound of Chapter~\ref{ch:minimum-distance-and-error-correction-capability}.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Construct a Hamming code for any $m\ge2$ and give $(n,k)$.
+    \item Decode by reading the syndrome as the position of the error.
+    \item Explain why Hamming codes are perfect.
+    \item Extend a Hamming code to $\dmin=4$ and say what that buys.
+    \item Compute the block error probability, and say honestly when coding with a Hamming code loses against no coding.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{The Problem: Correct One Error as Cheaply as Possible}
+\label{sec:hc-problem}
+
+\paragraph{The problem it solves.} Chapter~\ref{ch:generator-and-parity-check-matrices} showed that $H$ with non-zero distinct columns gives $\dmin\ge3$, so one error is corrected. How few parity bits does that need, and what is the best $k$? With $m=n-k$ parity bits there are $2^m-1$ non-zero columns, so $n\le2^m-1$. A code that uses \emph{all} of them is the \emph{Hamming code}, which for a given redundancy $m$ is as long as any single-error-correcting code can be.
+
+\paragraph{Terms.} The \emph{Hamming code} of order $m$ has length $n=2^m-1$, dimension $k=2^m-1-m$, and a parity-check matrix whose $n$ columns are all the non-zero binary vectors of length $m$, each once.
+
+\section{Construction}
+\label{sec:hc-construct}
+
+\begin{table}[H]
+\centering
+\caption{Hamming codes: $n=2^m-1$, $k=n-m$, rate $k/n$ (lab).}
+\label{tab:hc-sizes}
+\begin{tabular}{ccccc}
+\toprule
+$m$ & $n$ & $k$ & rate & parity bits\\\midrule
+$2$ & $3$ & $1$ & $0.3333$ & $2$\\
+$3$ & $7$ & $4$ & $0.5714$ & $3$\\
+$4$ & $15$ & $11$ & $0.7333$ & $4$\\
+$5$ & $31$ & $26$ & $0.8387$ & $5$\\
+$6$ & $63$ & $57$ & $0.9048$ & $6$\\\bottomrule
+\end{tabular}
+\end{table}
+
+The rate rises towards $1$ as $m$ grows: $k/n=1-m/(2^m-1)$. The $m=2$ code is the repetition code $\{000,111\}$.
+
+\paragraph{Ordering the columns by number.} Order the columns so that column $j$ is the binary number $j$ (top row is the most significant bit). For $m=3$:
+\[
+  H=\begin{pmatrix}0&0&0&1&1&1&1\\0&1&1&0&0&1&1\\1&0&1&0&1&0&1\end{pmatrix}.
+\]
+The lab shows this $H$, finds $16$ codewords and $\dmin=3$. (This $H$ is not in the form $[P^{\mathsf T}\mid I]$; the code is equivalent to the systematic one by reordering bits, which does not change distances.)
+
+\section{Decoding: the Syndrome Is the Position}
+\label{sec:hc-decode}
+
+Suppose exactly one bit, in position $j$, is flipped: $\mathbf e=\mathbf e_j$. By \cref{eq:sd-synd}, $\mathbf s=\mathbf e_jH^{\mathsf T}=$ column $j$ of $H$, which is the binary number $j$. So \emph{the syndrome, read as a binary number, is the position of the error}. No table is needed: compute $\mathbf s$; if it is $000$, accept; otherwise flip bit number $\mathbf s$.
+
+\begin{workedexample}[A single error]
+The codeword is $1001100$ (positions $1$ to $7$). Bit $5$ is flipped: $\mathbf r=1001000$. Row $1$ of $H$ uses positions $4,5,6,7$: $r_4\oplus r_5\oplus r_6\oplus r_7=1\oplus0\oplus0\oplus0=1$. Row $2$ uses $2,3,6,7$: $0\oplus0\oplus0\oplus0=0$. Row $3$ uses $1,3,5,7$: $1\oplus0\oplus0\oplus0=1$. So $\mathbf s=101$, the number $5$. Flip bit $5$ to get $1001100$. The lab does this for all $7$ single errors: $7$ of $7$ corrected.
+\end{workedexample}
+
+\paragraph{The same code as three overlapping circles.} Use the systematic form of Chapter~\ref{ch:generator-and-parity-check-matrices}, with checks $p_1=d_1\oplus d_3\oplus d_4$, $p_2=d_1\oplus d_2\oplus d_3$, $p_3=d_2\oplus d_3\oplus d_4$. Draw one circle per check, and put each data bit in the circles of the checks it belongs to.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[thick,fill=red!8,fill opacity=0.5] (-0.9,0.6) circle (1.5);
+\draw[thick,fill=blue!8,fill opacity=0.5] (0.9,0.6) circle (1.5);
+\draw[thick,fill=green!10,fill opacity=0.5] (0,-0.9) circle (1.5);
+\node at (0,1.4) {$d_1$}; \node at (-1.1,-0.4) {$d_4$}; \node at (1.1,-0.4) {$d_2$}; \node at (0,0.1) {$d_3$};
+\node at (-1.9,1.0) {$p_1$}; \node at (1.9,1.0) {$p_2$}; \node at (0,-1.9) {$p_3$};
+\node[font=\scriptsize] at (-2.9,2.0) {circle 1: $p_1d_1d_3d_4$};
+\node[font=\scriptsize] at (2.9,2.0) {circle 2: $p_2d_1d_2d_3$};
+\node[font=\scriptsize] at (2.9,-2.4) {circle 3: $p_3d_2d_3d_4$};
+\end{tikzpicture}
+\caption{The $(7,4)$ Hamming code as three circles. Each circle must contain an even number of ones. A single error makes exactly those circles fail that contain the flipped bit: $d_3$ lies in all three, $d_1$ only in circles $1$ and $2$, $p_1$ only in circle $1$, and so on. The set of failing circles identifies the bit.}
+\label{fig:hc-venn}
+\end{figure}
+
+The seven bits lie in seven different regions, so the seven single errors give seven different failing patterns: they are the seven non-zero syndromes.
+
+\begin{sanitycheck}
+Flip $d_3$ in the all-zero word: circles $1,2,3$ all contain one $1$, so all fail, $\mathbf s=111$. In the systematic $H$ of Chapter~\ref{ch:generator-and-parity-check-matrices} column $3$ is $111$. \emph{The picture and the matrix agree.}
+\end{sanitycheck}
+
+\section{Hamming Codes Are Perfect}
+\label{sec:hc-perfect}
+
+By Chapter~\ref{ch:minimum-distance-and-error-correction-capability} the sphere-packing bound for $t=1$ is $2^kV(n,1)\le2^n$ with $V(n,1)=1+n$. Here
+\[
+  2^k(1+n)=2^{n-m}\cdot2^m=2^n,
+\]
+so equality holds: the radius-$1$ balls around the codewords tile all of $\Ftwo^n$ with no gaps. For $(7,4)$: $16\cdot8=128$. This is why there is no unused syndrome: every non-zero syndrome is a single-error position, and every received word is within distance $1$ of a codeword. It also means that a double error is \emph{always} miscorrected: the received word is within distance $1$ of a different codeword. The lab confirms this: $0$ of $21$ double errors corrected, each one turned into a different codeword.
+
+\begin{keyresult}
+\textbf{Hamming code.} $(n,k)=(2^m-1,\,2^m-1-m)$, $\dmin=3$, corrects every single error, is perfect. Decoding: $\mathbf s=\mathbf rH^{\mathsf T}$; if $\mathbf s\ne\mathbf0$, flip the bit whose position is $\mathbf s$.
+\end{keyresult}
+
+\section{The Extended Hamming Code}
+\label{sec:hc-extended}
+
+\paragraph{The problem.} Double errors are miscorrected silently. Can we at least notice them?
+
+\paragraph{Construction.} Append one \emph{overall parity bit} $c_0=c_1\oplus\cdots\oplus c_n$ so every word has even weight. The weights of the $(7,4)$ code are $0,3,4,7$ (counts $1,7,7,1$); odd weights grow by one, so the new weights are $0,4,8$ (counts $1,14,1$), and $\dmin=4$: the code is $(8,4)$. The lab lists exactly the weights $[0,4,8]$.
+
+\paragraph{Decoding.} Compute the old syndrome $\mathbf s$ and the overall parity $b$ of the received word.
+\begin{itemize}
+    \item $\mathbf s=\mathbf0,\ b=0$: accept.
+    \item $b=1$: an odd number of errors; assume one and correct it (if $\mathbf s=\mathbf0$ the error is in the overall bit).
+    \item $\mathbf s\ne\mathbf0,\ b=0$: an even number of errors, at least two; \emph{flag as uncorrectable}.
+\end{itemize}
+This gives single-error correction and double-error detection ($t=1$, $d-1=3$ detectable, as in Chapter~\ref{ch:minimum-distance-and-error-correction-capability} with $2t+e\le d-1$: $2+1\le3$). The lab checks that a single error always breaks the overall parity and that all tested double errors are flagged.
+
+\section{Performance}
+\label{sec:hc-perf}
+
+\paragraph{Exact block error.} A block is wrong iff there are $2$ or more errors, so
+\[
+  P_{\mathrm{block}}=1-q^7-7pq^6,\qquad q=1-p.
+\]
+At $p=0.01$: $q^7=0.932065$, $7pq^6=0.065904$, so $P_{\mathrm{block}}=1-0.997969=2.031\times10^{-3}$ (lab: $2.031\times10^{-3}$). The uncoded $4$-bit block fails with probability $1-0.99^4=3.94\times10^{-2}$. At $p=0.001$ the coded value is $2.093\times10^{-5}$ against $3.994\times10^{-3}$. For small $p$, $P_{\mathrm{block}}\approx21p^2$ (there are $\binom72=21$ double-error patterns): $21\cdot10^{-4}=2.1\times10^{-3}$ matches $2.031\times10^{-3}$.
+
+\begin{sanitycheck}
+Perfectness gives a second check: the leaders are the $8$ patterns of weight $\le1$, so $P_{\mathrm{block}}=1-(q^7+7pq^6)$, the same formula. \emph{Both ways agree.}
+\end{sanitycheck}
+
+\paragraph{On the real channel.} Hard decisions on the binary symmetric channel of Chapter~\ref{ch:channel-models} give $p=Q\bigl(\sqrt{2RE_b/N_0}\bigr)$ with $R=4/7$: coding spends energy on three extra bits, so each transmitted bit is less reliable. The lab simulates $150\,000$ blocks with a fixed seed (message-bit error rate per decoded bit):
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+$E_b/N_0$ & uncoded BER & coded $p$ & Hamming BER\\\midrule
+$4$ dB & $0.012501$ & $0.045102$ & $0.015955$\\
+$6$ dB & $0.002388$ & $0.016461$ & $0.002375$\\
+$8$ dB & $0.000191$ & $0.003623$ & $0.000110$\\\bottomrule
+\end{tabular}
+\end{center}
+
+At $4$ dB coding is \emph{worse}, at $6$ dB about equal, at $8$ dB better, so the Hamming code has a small coding gain only at higher $E_b/N_0$. Its benefit is real but modest; the codes of the later chapters do far better. (Chapter~39 defines coding gain properly.)
+
+\begin{commonmistake}
+\textbf{Expecting coding always to help.} Below a certain $E_b/N_0$ the energy lost to parity bits outweighs the errors corrected, as the $4$ dB row shows. Whether a code helps depends on the operating point.
+\end{commonmistake}
+
+\begin{intuition}
+Imagine seven numbered lamps, one of which may be faulty. Three test lights show, in binary, the number of the faulty lamp. Three tests cover seven positions plus ``none''; eight outcomes, none wasted. That is what perfect means.
+\end{intuition}
+
+\begin{chemlens}
+A Hamming code resembles a set of three pooled assays on seven samples: each sample is in a different combination of pools, so one contaminated sample is identified by which pools turn positive. Where it fails: pooling can be repeated adaptively, while here the pools are fixed, and two contaminated samples are \emph{confidently} blamed on a third.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Hamming codes, usually extended to $\dmin=4$, are standard for protecting small words in memory systems, where one flipped bit is the common fault and a detected double fault is the second most common. Details of particular products are not given here.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:hc-lab}
+
+\lstinputlisting[caption={Hamming codes: sizes, syndrome as position, the extended code, exact block error, and a hard-decision simulation.},label={lst:hc-lab}]{code/ch20_hamming_codes.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+Hamming codes (n, k) = (2^m - 1, 2^m - 1 - m)
+  m = 2: (3, 1), rate 0.3333, redundancy 2 bit
+  m = 3: (7, 4), rate 0.5714, redundancy 3 bit
+  m = 4: (15, 11), rate 0.7333, redundancy 4 bit
+  m = 5: (31, 26), rate 0.8387, redundancy 5 bit
+  m = 6: (63, 57), rate 0.9048, redundancy 6 bit
+H for m = 3 (column j is the binary number j):
+  0001111
+  0110011
+  1010101
+codewords: 16, d_min = 3
+codeword 1001100: 7 of 7 single errors corrected; the syndrome read as a number is the position
+double errors: 0 of 21 corrected; every one is turned into a different code word
+extended code: 16 words of length 8, d_min = 4, weights [0, 4, 8]
+extended code: a single error always breaks overall parity (16 of 16 tests); double errors flagged as uncorrectable: 56 of 56 tests
+(7,4) Hamming code on BSC(p): exact block error = P(2 or more errors)
+  p = 0.1: coded block 1.497e-01, uncoded 4 bits 3.439e-01
+  p = 0.01: coded block 2.031e-03, uncoded 4 bits 3.940e-02
+  p = 0.001: coded block 2.093e-05, uncoded 4 bits 3.994e-03
+Eb/N0  uncoded BER   coded p     Hamming(7,4) message-bit BER (simulated)
+   4 dB  0.012501   0.045102   0.015955
+   6 dB  0.002388   0.016461   0.002375
+   8 dB  0.000191   0.003623   0.000110
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Hamming code: $(2^m-1,\,2^m-1-m)$, $\dmin=3$, columns of $H$ are all non-zero $m$-bit numbers.
+    \item Syndrome read as a number is the position of a single error.
+    \item Perfect: $2^k(1+n)=2^n$; every double error is miscorrected.
+    \item Extended code $(8,4)$: $\dmin=4$, corrects one, detects two.
+    \item $P_{\mathrm{block}}=1-q^n-nq^{n-1}p\approx\binom n2p^2$; on a real channel a Hamming code helps only at higher $E_b/N_0$.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Give $(n,k)$ and the rate of the Hamming code with $m=5$.
+
+\exercise[Calculation] With the numbered-column $H$ of this chapter, the codeword $1001100$ is received as $1001000$. Find the syndrome and the corrected word.
+
+\exercise[Calculation] Repeat for the received word $1011100$.
+
+\exercise[Calculation] Compute $P_{\mathrm{block}}$ of the $(7,4)$ code at $p=0.05$ and compare with uncoded $4$ bits.
+
+\exercise[Calculation] Bits $2$ and $5$ of a codeword are flipped. Find the syndrome and the bit the decoder flips. Is the result a codeword?
+
+\exercise[Calculation] Rate of the Hamming code with $m=10$.
+
+\exercise[Concept] Show that every Hamming code is perfect.
+
+\exercise[Concept] For the extended $(8,4)$ code, say what the decoder does for (a) $\mathbf s\ne\mathbf0$ and $b=1$, (b) $\mathbf s\ne\mathbf0$ and $b=0$.
+
+\exercise[Concept] Why does the Hamming code lose against no coding at $4$ dB in the lab?
+
+\exercise[Lab] How many of the $21$ double errors does the lab find corrected?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{20.1:} $n=31$, $k=26$, rate $26/31=0.8387$.
+
+\textbf{20.2:} $r_4\oplus r_5\oplus r_6\oplus r_7=1$; $r_2\oplus r_3\oplus r_6\oplus r_7=0$; $r_1\oplus r_3\oplus r_5\oplus r_7=1$. $\mathbf s=101=5$: flip bit $5$, giving $1001100$.
+
+\textbf{20.3:} Row $1$: $1\oplus1\oplus0\oplus0=0$; row $2$: $0\oplus1\oplus0\oplus0=1$; row $3$: $1\oplus1\oplus1\oplus0=1$. $\mathbf s=011=3$: flip bit $3$, giving $1001100$.
+
+\textbf{20.4:} $q=0.95$: $q^7=0.698337$, $7pq^6=0.35\cdot0.735092=0.257282$; sum $0.955619$, $P_{\mathrm{block}}=0.04438$. Uncoded $1-0.95^4=0.18549$.
+
+\textbf{20.5:} $\mathbf s=010\oplus101=111=7$. The decoder flips bit $7$, so the result differs from the sent word in bits $2,5,7$. That pattern is a codeword (it has syndrome $010\oplus101\oplus111=000$), so the output is a valid but wrong codeword.
+
+\textbf{20.6:} $n=1023$, $k=1013$, rate $0.9902$.
+
+\textbf{20.7:} $2^k(1+n)=2^{n-m}\cdot2^{m}=2^n$, using $1+n=2^m$. Equality in the sphere-packing bound is the definition of perfect.
+
+\textbf{20.8:} (a) odd number of errors: assume one and flip the bit named by $\mathbf s$; (b) even number, at least two: report uncorrectable.
+
+\textbf{20.9:} Each coded bit is sent with energy $R=4/7$ of an uncoded bit, so $p=0.0451$ against $0.0125$ uncoded, and the code corrects too few of the extra errors to make up for it.
+
+\textbf{20.10:} $0$ of $21$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+The original $(7,4)$ code and the idea of single-error correction are in \citet{hamming1950}. Perfect codes, and the three-circle picture, are discussed in \citet{mackay2003}; the hard-decision comparison uses the $Q$ function of Volume~2, Chapter~19.

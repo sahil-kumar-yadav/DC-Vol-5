@@ -22,13 +22,13 @@ Writing batches: 1-6, 7-13, 14-20, 21-27, 28-34, 35-40.
 | 11 | Discrete Memoryless Channels | Draft |
 | 12 | Channel Capacity | Draft |
 | 13 | Noisy Channel Coding Theorem | Draft |
-| 14 | Redundancy and Error Protection | Planned |
-| 15 | Hamming Distance | Planned |
-| 16 | Minimum Distance and Error-Correction Capability | Planned |
-| 17 | Linear Block Codes | Planned |
-| 18 | Generator and Parity-Check Matrices | Planned |
-| 19 | Syndrome Decoding | Planned |
-| 20 | Hamming Codes | Planned |
+| 14 | Redundancy and Error Protection | Draft |
+| 15 | Hamming Distance | Draft |
+| 16 | Minimum Distance and Error-Correction Capability | Draft |
+| 17 | Linear Block Codes | Draft |
+| 18 | Generator and Parity-Check Matrices | Draft |
+| 19 | Syndrome Decoding | Draft |
+| 20 | Hamming Codes | Draft |
 | 21 | Cyclic Codes | Planned |
 | 22 | BCH Codes | Planned |
 | 23 | Reed-Solomon Codes | Planned |

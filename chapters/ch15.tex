@@ -1,0 +1,270 @@
+\chapter{Hamming Distance}
+\label{ch:hamming-distance}
+
+\begin{prerequisites}
+Chapter~\ref{ch:redundancy-and-error-protection} (block codes, parity), Chapter~\ref{ch:channel-models} (the BSC), and Volume~2, Chapter~16 (probability, conditional probability).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Define the Hamming distance and weight, and compute them.
+    \item Prove that the Hamming distance is a distance in the mathematical sense, including the triangle inequality.
+    \item Count the words at a given distance from a word and the size of a Hamming ball.
+    \item Define the minimum distance of a code and find it from a distance table.
+    \item Show that on a BSC the best decoder picks the codeword nearest to the received word.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Measuring How Different Two Words Are}
+\label{sec:hd-motivation}
+
+\paragraph{The problem it solves.} Chapter~\ref{ch:redundancy-and-error-protection} found codes by trial and error. To design codes we need a number that says how easy it is to mistake one codeword for another. On a BSC a few flips turn one word into another, so the natural measure is: how many flips?
+
+\paragraph{Terms.} Let $\mathbf x=(x_1,\dots,x_n)$ and $\mathbf y=(y_1,\dots,y_n)$ be binary words of the same length. The \emph{Hamming distance} $\dH(\mathbf x,\mathbf y)$ is the number of positions in which they differ (named for Richard Hamming \citep{hamming1950}). The \emph{Hamming weight} $\wH(\mathbf x)$ is the number of ones in $\mathbf x$. The \emph{sum} $\mathbf x\oplus\mathbf y$ is the position-by-position addition modulo $2$ (the exclusive OR): $1\oplus1=0$, $0\oplus1=1$.
+
+\section{Distance and Weight}
+\label{sec:hd-def}
+
+\paragraph{The link.} Positions where $\mathbf x$ and $\mathbf y$ differ are exactly the positions where $\mathbf x\oplus\mathbf y$ has a one, so
+\begin{equation}
+  \dH(\mathbf x,\mathbf y)=\wH(\mathbf x\oplus\mathbf y).
+  \label{eq:hd-link}
+\end{equation}
+The distance between two words is the weight of their difference. This will be the key to linear codes in Chapter~17.
+
+\paragraph{Examples (lab).}
+\begin{itemize}
+    \item $\dH(10110,11100)=2$, and $\mathbf x\oplus\mathbf y=01010$ has weight $2$.
+    \item $\dH(0000000,1111111)=7$ and $\dH(1010,1010)=0$.
+    \item $\dH(0110,1001)=4$ (every bit differs).
+\end{itemize}
+
+\begin{workedexample}[A distance by hand]
+$\mathbf x=1100110$ and $\mathbf y=1010101$. Compare position by position: $1/1$ same, $1/0$ different, $0/1$ different, $0/0$ same, $1/1$ same, $1/0$ different, $0/1$ different. Four differences, so $\dH=4$. Check with \cref{eq:hd-link}: $\mathbf x\oplus\mathbf y=0110011$ has weight $4$.
+\end{workedexample}
+
+\section{It Really Is a Distance}
+\label{sec:hd-metric}
+
+\paragraph{Three properties.} For all binary words $\mathbf x,\mathbf y,\mathbf z$ of length $n$:
+\begin{enumerate}
+    \item $\dH(\mathbf x,\mathbf y)\ge0$, and $=0$ only if $\mathbf x=\mathbf y$.
+    \item $\dH(\mathbf x,\mathbf y)=\dH(\mathbf y,\mathbf x)$.
+    \item \emph{Triangle inequality:} $\dH(\mathbf x,\mathbf z)\le\dH(\mathbf x,\mathbf y)+\dH(\mathbf y,\mathbf z)$.
+\end{enumerate}
+The first two are clear from the definition. \paragraph{Proof of the third.} Look at one position $i$ where $x_i\ne z_i$. Then $y_i$ cannot equal both $x_i$ and $z_i$, so either $y_i\ne x_i$ or $y_i\ne z_i$ (or both). Thus every position counted on the left is counted at least once on the right, and the inequality follows. \qed
+
+The triangle inequality says that going from $\mathbf x$ to $\mathbf z$ by way of $\mathbf y$ is never shorter than going directly. Equality holds when $\mathbf y$ lies ``between'' them: $\mathbf x=0000$, $\mathbf y=1100$, $\mathbf z=1111$ gives $4=2+2$. The lab checks all three properties for every triple of $4$-bit words and finds no failure.
+
+\begin{sanitycheck}
+For $\mathbf x=0000$, $\mathbf y=0011$, $\mathbf z=1100$: $\dH(\mathbf x,\mathbf z)=2\le2+4$, strict. For $\mathbf x=1010$, $\mathbf y=1010$: $\dH=0$, and indeed the words are equal. \emph{Consistent with the three properties.}
+\end{sanitycheck}
+
+\section{Hamming Space and Balls}
+\label{sec:hd-balls}
+
+\paragraph{A picture for $n=3$.} The $8$ binary words of length $3$ are the corners of a cube; two words are joined by an edge if they differ in one bit. The Hamming distance is the least number of edges on a path between two corners.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1.5cm,y=1.5cm,v/.style={circle,draw,inner sep=2pt,fill=white,font=\scriptsize}]
+% vertex positions (b1 b2 b3)
+\coordinate (000) at (0,0); \coordinate (100) at (2,0); \coordinate (010) at (0,2); \coordinate (110) at (2,2);
+\coordinate (001) at (1,0.8); \coordinate (101) at (3,0.8); \coordinate (011) at (1,2.8); \coordinate (111) at (3,2.8);
+\foreach \a/\b in {000/100,000/010,000/001,100/110,100/101,010/110,010/011,110/111,001/101,001/011,101/111,011/111}{\draw[gray!70] (\a) -- (\b);}
+\foreach \v in {100,010,001}{\node[v,fill=green!20] at (\v) {\v};}
+\foreach \v in {110,101,011}{\node[v,fill=orange!25] at (\v) {\v};}
+\node[v,fill=green!50,thick] at (000) {000};
+\node[v,fill=orange!60,thick] at (111) {111};
+\node[font=\scriptsize,anchor=east] at (-0.4,0) {codeword};
+\node[font=\scriptsize,anchor=west] at (3.4,2.8) {codeword};
+\end{tikzpicture}
+\caption{The cube of $3$-bit words. The repetition code $\{000,111\}$ has distance $3$. The balls of radius $1$ around the two codewords (green and orange) are disjoint and together contain all $8$ words.}
+\label{fig:hd-cube}
+\end{figure}
+
+\paragraph{Counting, derived.} The words at distance exactly $k$ from a given word are obtained by choosing which $k$ of the $n$ positions to flip, so there are $\binom nk$ of them. For $n=4$ the counts at distance $0,1,2,3,4$ are $1,4,6,4,1$ (lab). The \emph{Hamming ball} of radius $t$ around a word is the set of words within distance $t$; it contains
+\begin{equation}
+  V(n,t)=\sum_{k=0}^{t}\binom nk
+  \label{eq:hd-ball}
+\end{equation}
+words. For $n=7$: $V(7,0)=1$, $V(7,1)=8$, $V(7,2)=29$, $V(7,3)=64$ (lab). These numbers drive the packing bounds of Chapter~16; note that $V(7,3)=64$ is exactly half of the $128$ words of length $7$.
+
+\begin{sanitycheck}
+$V(n,n)$ should be all $2^n$ words: $\sum_k\binom nk=2^n$. For $n=3$: $1+3+3+1=8$. In \cref{fig:hd-cube} the two balls of radius $1$ each hold $1+3=4$ words, $4+4=8$: they cover the cube exactly. \emph{Agreed.}
+\end{sanitycheck}
+
+\section{The Minimum Distance of a Code}
+\label{sec:hd-dmin}
+
+\paragraph{Definition.} For a code $\mathcal C$ (a set of codewords),
+\begin{equation}
+  \dmin=\min_{\mathbf c\ne\mathbf c'\in\mathcal C}\dH(\mathbf c,\mathbf c').
+  \label{eq:hd-dmin}
+\end{equation}
+\begin{definition}[Minimum distance]
+The smallest Hamming distance between two different codewords. It is the number that decides how many errors a code can detect and correct (Chapter~\ref{ch:minimum-distance-and-error-correction-capability}).
+\end{definition}
+
+\paragraph{Example: a $(5,2)$ code.} Take the four codewords $00000,\ 10110,\ 01011,\ 11101$. The lab prints the table of distances:
+
+\begin{center}
+\begin{tabular}{@{}c|cccc@{}}
+ & $00000$ & $10110$ & $01011$ & $11101$ \\
+\midrule
+$00000$ & $0$ & $3$ & $3$ & $4$ \\
+$10110$ & $3$ & $0$ & $4$ & $3$ \\
+$01011$ & $3$ & $4$ & $0$ & $3$ \\
+$11101$ & $4$ & $3$ & $3$ & $0$ \\
+\end{tabular}
+\end{center}
+The smallest off-diagonal entry is $3$, so $\dmin=3$. The code has rate $2/5=0.4$. The table has $\binom42=6$ different entries; a code with $M$ words needs $\binom M2$ of them. Chapter~17 shows that for \emph{linear} codes it is enough to look at the weights of the codewords, not at all pairs.
+
+\begin{sanitycheck}
+The check uses \cref{eq:hd-link}: $10110\oplus01011=11101$ with weight $4$, matching the table entry $4$. Also every non-zero codeword has weight $3$ or $4$ (see the first row), and the smallest is $3=\dmin$. \emph{Two methods agree.}
+\end{sanitycheck}
+
+\section{Decoding by Nearest Codeword}
+\label{sec:hd-decode}
+
+\paragraph{Why nearest is best, derived.} The decoder sees $\mathbf r$ and wants the codeword $\mathbf c$ that was most likely sent. On a BSC with crossover probability $p<\tfrac12$ the probability of receiving $\mathbf r$ when $\mathbf c$ was sent depends only on the number $d=\dH(\mathbf c,\mathbf r)$ of flipped positions:
+\[
+  P(\mathbf r\mid\mathbf c)=p^{\,d}(1-p)^{\,n-d}=(1-p)^n\Bigl(\frac p{1-p}\Bigr)^{d}.
+\]
+Since $p/(1-p)<1$ this decreases as $d$ increases. So the codeword with the \emph{smallest} distance to $\mathbf r$ has the largest probability of having been sent (for equally likely codewords). This is the \emph{maximum-likelihood} decoder, and on the BSC it is the \emph{minimum-distance} (nearest-codeword) decoder. For $p=0.1$ a codeword at distance $1$ is $(1-p)/p=9$ times more likely than one at distance $2$.
+
+\paragraph{What the $(5,2)$ code does (lab).} Send $10110$ and flip one bit:
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+flipped position & received & distances to the four codewords & decoded \\
+\midrule
+$1$ & $00110$ & $2,1,3,4$ & $10110$ \\
+$2$ & $11110$ & $4,1,3,2$ & $10110$ \\
+$3$ & $10010$ & $2,1,3,4$ & $10110$ \\
+$4$ & $10100$ & $2,1,5,2$ & $10110$ \\
+$5$ & $10111$ & $4,1,3,2$ & $10110$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+All five single errors are corrected: the received word is at distance $1$ from the sent codeword and at distance $\ge2$ from the others. Two errors can fail. Flip positions $1$ and $3$: the received word $00010$ is at distances $1,2,2,5$ from the codewords, so the decoder chooses $00000$, a wrong answer. Flip positions $1$ and $2$: the received word $01110$ is at distances $3,2,2,3$, a tie between $10110$ and $01011$: the error is \emph{detected} (no codeword is close enough to trust) but cannot be corrected.
+
+\begin{commonmistake}
+\textbf{Thinking the distance to the received word tells us how many errors occurred.} It tells us the \emph{fewest} flips that could explain the word. If the true number of flips is larger than half of $\dmin$, the nearest codeword may be a different one, and the decoder confidently returns a wrong answer.
+\end{commonmistake}
+
+\begin{keyresult}
+\textbf{Distance facts.} $\dH(\mathbf x,\mathbf y)=\wH(\mathbf x\oplus\mathbf y)$. It is symmetric and obeys the triangle inequality. A ball of radius $t$ holds $V(n,t)=\sum_{k\le t}\binom nk$ words. On a BSC, nearest-codeword decoding is maximum-likelihood. The code's $\dmin$ is the smallest distance between two codewords.
+\end{keyresult}
+
+\begin{intuition}
+Think of the codewords as towns on a map and the received word as a traveller who is lost somewhere between them: the sensible guess is the nearest town. Errors move the traveller away from the true town. As long as they do not push the traveller past the halfway point to another town, the guess is right. Chapter~\ref{ch:minimum-distance-and-error-correction-capability} turns ``halfway'' into a number.
+\end{intuition}
+
+\begin{chemlens}
+Hamming distance resembles counting the bonds that must be broken and re-formed to turn one molecule into another: the more bonds differ, the more different the molecules. Where the analogy fails: bond changes have different energies, while every position of a binary word counts exactly one, which makes the Hamming distance an equal-weight count.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Hamming distance is used well beyond coding, for example in comparing short digital fingerprints or sequences, but in this book it serves one purpose: the geometry of codes under hard-decision decoding. For soft decisions the right measure is the Euclidean distance between signal vectors (Chapters~27 and~29), and the Hamming distance is its binary counterpart.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:hd-lab}
+
+\lstinputlisting[caption={Hamming distance, the metric properties, a small code and nearest-codeword decoding.},label={lst:hd-lab}]{code/ch15_hamming_distance.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+d(10110, 11100) = 2   (weight of the XOR 01010 is 2)
+d(0000000, 1111111) = 7   (weight of the XOR 1111111 is 7)
+d(1010, 1010) = 0   (weight of the XOR 0000 is 0)
+d(0110, 1001) = 4   (weight of the XOR 1111 is 4)
+all 4-bit words: symmetric True, zero only for equal words True, triangle inequality True
+number of 4-bit words at distance k from 0000: [1, 4, 6, 4, 1]
+code words: 00000 10110 01011 11101
+distance table:
+        00000  10110  01011  11101
+00000       0      3      3      4
+10110       3      0      4      3
+01011       3      4      0      3
+11101       4      3      3      0
+minimum distance d_min = 3
+nearest-codeword decoding of every received word that is a single error from 10110:
+  flip position 0: received 00110, distances [2, 1, 3, 4], nearest ['10110']
+  flip position 1: received 11110, distances [4, 1, 3, 2], nearest ['10110']
+  flip position 2: received 10010, distances [2, 1, 3, 4], nearest ['10110']
+  flip position 3: received 10100, distances [2, 1, 5, 2], nearest ['10110']
+  flip position 4: received 10111, distances [4, 1, 3, 2], nearest ['10110']
+two errors: bits 0 and 2 of 10110 flipped
+  received 00010: distances [1, 2, 2, 5]; nearest ['00000']
+  the decoder picks the wrong word: two errors exceed what d_min = 3 can correct
+two errors that a distance-3 code can still detect: bits 0 and 1 of 10110 flipped
+  received 01110 is a codeword: False; distances [3, 2, 2, 3]
+size of the Hamming ball of radius t in 7-bit space:
+  t = 0: 1 words
+  t = 1: 8 words
+  t = 2: 29 words
+  t = 3: 64 words
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item $\dH(\mathbf x,\mathbf y)$ = number of differing positions $=\wH(\mathbf x\oplus\mathbf y)$.
+    \item It is symmetric, zero only for equal words, and obeys the triangle inequality.
+    \item There are $\binom nk$ words at distance $k$; a ball of radius $t$ holds $V(n,t)=\sum_{k\le t}\binom nk$ words.
+    \item $\dmin$ = smallest distance between two different codewords.
+    \item On a BSC with $p<\tfrac12$, nearest-codeword decoding is maximum-likelihood.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Find $\dH(1100110,1010101)$ and verify with the weight of the sum.
+
+\exercise[Warm-up] What is $\wH(0110100)$? What is $\dH(0110100,0000000)$?
+
+\exercise[Calculation] How many $7$-bit words are at distance exactly $2$ from a given word, and how many at distance at most $2$?
+
+\exercise[Calculation] Give three words $\mathbf x,\mathbf y,\mathbf z$ of length $4$ for which the triangle inequality holds with equality.
+
+\exercise[Calculation] Find $\dmin$ of the repetition code $\{0000000,1111111\}$.
+
+\exercise[Calculation] Find $\dmin$ of $\{0000,0110,1011,1101\}$.
+
+\exercise[Calculation] A $(5,2)$ code is $\{00000,10110,01011,11101\}$. Decode $01110$.
+
+\exercise[Concept] Prove from \cref{eq:hd-link} that $\dH(\mathbf x,\mathbf y)=\dH(\mathbf x\oplus\mathbf z,\mathbf y\oplus\mathbf z)$ for any word $\mathbf z$.
+
+\exercise[Concept] Why is nearest-codeword decoding maximum-likelihood only for $p<\tfrac12$?
+
+\exercise[Lab] Using the lab's ball sizes, what fraction of the $2^7$ words lies within distance $3$ of a given word?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{15.1:} $\dH=4$; $1100110\oplus1010101=0110011$, weight $4$.
+
+\textbf{15.2:} $\wH=3$ and $\dH(0110100,0000000)=3$ (distance to the zero word is the weight).
+
+\textbf{15.3:} $\binom72=21$ at distance exactly $2$; $1+7+21=29$ at distance at most $2$.
+
+\textbf{15.4:} $\mathbf x=0000$, $\mathbf y=1100$, $\mathbf z=1111$: $\dH(\mathbf x,\mathbf z)=4=2+2$.
+
+\textbf{15.5:} $\dH(0000000,1111111)=7$.
+
+\textbf{15.6:} Distances: $0000$ to $0110$: $2$; to $1011$: $3$; to $1101$: $3$; $0110$ to $1011$: $3$; $0110$ to $1101$: $3$; $1011$ to $1101$: $2$. Smallest is $2$.
+
+\textbf{15.7:} Distances from $01110$ are $3,2,2,3$: a tie between $10110$ and $01011$. The decoder cannot decide; the error is detected, not corrected.
+
+\textbf{15.8:} $(\mathbf x\oplus\mathbf z)\oplus(\mathbf y\oplus\mathbf z)=\mathbf x\oplus\mathbf y$ because $\mathbf z\oplus\mathbf z=\mathbf 0$. Taking weights gives the claim: adding the same word to both only relabels the positions that differ.
+
+\textbf{15.9:} The likelihood is proportional to $(p/(1-p))^{d}$. For $p<\tfrac12$ the base is below $1$ and the likelihood falls with $d$. For $p>\tfrac12$ the base exceeds $1$ and the \emph{farthest} codeword would be the most likely; for $p=\tfrac12$ all codewords are equally likely.
+
+\textbf{15.10:} $V(7,3)=64$ and $64/128=0.5$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+The distance named after him is introduced in \citet{hamming1950}; the metric properties and the ball-packing view are developed in \citet{cover2006} and \citet{mackay2003}. Chapter~16 shows what the minimum distance guarantees.

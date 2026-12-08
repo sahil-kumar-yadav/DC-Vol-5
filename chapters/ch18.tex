@@ -1,0 +1,239 @@
+\chapter{Generator and Parity-Check Matrices}
+\label{ch:generator-and-parity-check-matrices}
+
+\begin{prerequisites}
+Chapter~\ref{ch:linear-block-codes} (linear codes, a basis of rows, $\dmin$ as smallest weight, systematic form). A matrix is a rectangular table of bits; products are computed with the rules of $\Ftwo$.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Write the generator matrix $G$ of a linear code and encode with $\mathbf c=\mathbf mG$.
+    \item Write the systematic form $G=[I\mid P]$ and derive the parity-check matrix $H=[P^{\mathsf T}\mid I]$.
+    \item Show that $\mathbf cH^{\mathsf T}=\mathbf0$ exactly for codewords.
+    \item Find $\dmin$ from the columns of $H$.
+    \item Describe the dual code.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Two Matrices, Two Jobs}
+\label{sec:gm-motivation}
+
+\paragraph{The problem it solves.} A linear code needs two operations: \emph{encoding} (message to codeword) and \emph{testing} (is this word a codeword?). Chapter~\ref{ch:linear-block-codes} described the code by rows. Putting the rows into a matrix makes encoding a matrix product, and a second matrix makes testing one too.
+
+\paragraph{Terms.} A \emph{matrix} with $a$ rows and $b$ columns has $a\times b$ entries. The product of a row vector $\mathbf m$ of length $a$ and an $a\times b$ matrix $M$ is the row vector of length $b$ whose $j$-th entry is $\sum_im_iM_{ij}$ (computed mod $2$). The \emph{transpose} $M^{\mathsf T}$ swaps rows and columns. The \emph{identity} $I_k$ is the $k\times k$ matrix with ones on the diagonal.
+
+\section{The Generator Matrix}
+\label{sec:gm-G}
+
+\paragraph{Definition.} Stack the basis words $\mathbf g_1,\dots,\mathbf g_k$ of \cref{eq:lc-basis} as the rows of the $k\times n$ \emph{generator matrix} $G$. Then \cref{eq:lc-basis} is simply
+\begin{equation}
+  \mathbf c=\mathbf m\,G.
+  \label{eq:gm-enc}
+\end{equation}
+In systematic form $G=[\,I_k\mid P\,]$ where $P$ is a $k\times(n-k)$ matrix of \emph{parity} columns: then $\mathbf c=(\mathbf m,\ \mathbf mP)$, the message followed by $n-k$ parity bits $\mathbf mP$.
+
+\paragraph{The $(7,4)$ code.} Let
+\[
+  P=\begin{pmatrix}1&1&0\\0&1&1\\1&1&1\\1&0&1\end{pmatrix},\qquad
+  G=\begin{pmatrix}1&0&0&0&1&1&0\\0&1&0&0&0&1&1\\0&0&1&0&1&1&1\\0&0&0&1&1&0&1\end{pmatrix}.
+\]
+The message $\mathbf m=1011$ selects rows $1$, $3$ and $4$: $1000110\oplus0010111\oplus0001101=1011100$ (lab). Reading the three parity bits as sums: $c_5=m_1\oplus m_3\oplus m_4=1\oplus1\oplus1=1$, $c_6=m_1\oplus m_2\oplus m_3=1\oplus0\oplus1=0$, $c_7=m_2\oplus m_3\oplus m_4=0\oplus1\oplus1=0$: the parity part is $100$, so $\mathbf c=1011\,100$. The lab prints all $16$ codewords, for example $0110\to0110100$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,every node/.style={font=\small}]
+% G
+\draw[thick,fill=blue!8] (0,0) rectangle (2,2.4); \draw[thick,fill=green!10] (2,0) rectangle (5.2,2.4);
+\node at (1,1.2) {$I_k$}; \node at (3.6,1.2) {$P$};
+\node[font=\scriptsize] at (1,2.7) {$k$ columns}; \node[font=\scriptsize] at (3.6,2.7) {$n-k$ columns};
+\node[font=\scriptsize,rotate=90] at (-0.3,1.2) {$k$ rows};
+\node at (2.6,-0.5) {$G=[\,I_k\mid P\,]$};
+% H
+\draw[thick,fill=green!10] (7,0.6) rectangle (10.2,1.8); \draw[thick,fill=blue!8] (10.2,0.6) rectangle (11.8,1.8);
+\node at (8.6,1.2) {$P^{\mathsf T}$}; \node at (11,1.2) {$I_{n-k}$};
+\node[font=\scriptsize,rotate=90] at (6.7,1.2) {$n-k$ rows};
+\node at (9.4,-0.5) {$H=[\,P^{\mathsf T}\mid I_{n-k}\,]$};
+\end{tikzpicture}
+\caption{Shapes of the two matrices of a systematic $(n,k)$ code. $G$ has $k$ rows and $H$ has $n-k$ rows; both have $n$ columns. The parity block $P$ appears in both, transposed in $H$.}
+\label{fig:gm-shapes}
+\end{figure}
+
+\begin{sanitycheck}
+Encoding is linear: $\mathbf m=1000$ gives the first row, $1000110$, and $\mathbf m=0001$ gives the last row, $0001101$; their sum $1001011$ is the codeword for $\mathbf m=1001$, which the lab table shows as $1001011$. \emph{Message addition matches codeword addition.}
+\end{sanitycheck}
+
+\section{The Parity-Check Matrix}
+\label{sec:gm-H}
+
+\paragraph{The problem it solves.} Given a received word, is it a codeword? With $G$ one would have to find $\mathbf m$ with $\mathbf mG=\mathbf r$. A matrix $H$ answers directly.
+
+\paragraph{Definition and derivation.} Let $H=[\,P^{\mathsf T}\mid I_{n-k}\,]$, an $(n-k)\times n$ matrix. Its transpose is the stacked matrix $H^{\mathsf T}=\begin{pmatrix}P\\ I_{n-k}\end{pmatrix}$. Multiply by $G$:
+\[
+  GH^{\mathsf T}=[\,I_k\mid P\,]\begin{pmatrix}P\\ I_{n-k}\end{pmatrix}=I_kP+PI_{n-k}=P+P=0,
+\]
+because in $\Ftwo$ any bit plus itself is zero. So for every message, $\mathbf c H^{\mathsf T}=\mathbf mGH^{\mathsf T}=\mathbf 0$. The converse (every word with $\mathbf rH^{\mathsf T}=\mathbf0$ is a codeword) follows from counting: the $n-k$ equations are independent (they contain the columns of $I_{n-k}$), so their solutions form a space of $2^{n-(n-k)}=2^k$ words (a fact quoted without proof from linear algebra), and the $2^k$ codewords already satisfy them, so they are all the solutions. Hence
+\begin{equation}
+  \mathbf c\in\mathcal C\quad\Longleftrightarrow\quad\mathbf cH^{\mathsf T}=\mathbf 0.
+  \label{eq:gm-check}
+\end{equation}
+Each row of $H$ is one parity equation. For the $(7,4)$ code the rows $1011100$, $1110010$, $0111001$ say
+\[
+  c_1\oplus c_3\oplus c_4\oplus c_5=0,\qquad c_1\oplus c_2\oplus c_3\oplus c_6=0,\qquad c_2\oplus c_3\oplus c_4\oplus c_7=0,
+\]
+that is, $c_5,c_6,c_7$ are the sums of Section~\ref{sec:gm-G}. The lab computes $GH^{\mathsf T}$ and gets all zeros, and the product $\mathbf cH^{\mathsf T}$ of every one of the $16$ codewords is $000$.
+
+\begin{workedexample}[Testing a received word]
+Take $\mathbf r=0111110$. Row $1$ of $H$: $r_1\oplus r_3\oplus r_4\oplus r_5=0\oplus1\oplus1\oplus1=1$. Row $2$: $r_1\oplus r_2\oplus r_3\oplus r_6=0\oplus1\oplus1\oplus1=1$. Row $3$: $r_2\oplus r_3\oplus r_4\oplus r_7=1\oplus1\oplus1\oplus0=1$. The result $\mathbf rH^{\mathsf T}=111\ne\mathbf0$, so $\mathbf r$ is not a codeword. It is the codeword $0101110$ with its third bit flipped, and $111$ is the third column of $H$: this is the \emph{syndrome} of Chapter~19 (lab).
+\end{workedexample}
+
+\begin{sanitycheck}
+Take the codeword $0101110$ (message $0101$) and verify by hand: row $1$: $0\oplus0\oplus1\oplus1=0$; row $2$: $0\oplus1\oplus0\oplus1=0$; row $3$: $1\oplus0\oplus1\oplus0=0$. All three equations hold. And the lab confirms the same for all $16$ words. \emph{$G$ and $H$ describe the same code.}
+\end{sanitycheck}
+
+\section{Minimum Distance from the Columns of \texorpdfstring{$H$}{H}}
+\label{sec:gm-dmin}
+
+\paragraph{The result.} $\dmin$ is the smallest number of columns of $H$ that add to the zero vector.
+
+\paragraph{Derivation.} Write $\mathbf h_1,\dots,\mathbf h_n$ for the columns. Then $\mathbf cH^{\mathsf T}=c_1\mathbf h_1\oplus\cdots\oplus c_n\mathbf h_n$ (as column vectors). A codeword of weight $w$ has $w$ ones, so it says that $w$ columns add to zero. Conversely, any set of columns adding to zero gives a codeword whose ones mark them. The smallest weight of a non-zero codeword is $\dmin$ by \cref{eq:lc-dmin}.
+
+\paragraph{Consequences.}
+\begin{itemize}
+    \item $\dmin\ge2$ if no column is zero (a zero column would be a set of one column adding to zero).
+    \item $\dmin\ge3$ if, in addition, all columns are different (two equal columns add to zero).
+    \item $\dmin=3$ exactly if some three columns add to zero.
+\end{itemize}
+For the $(7,4)$ code the columns are $110,\,011,\,111,\,101,\,100,\,010,\,001$: all non-zero and all different, so $\dmin\ge3$; and $110\oplus011\oplus101=000$ (columns $1,2,4$), so $\dmin=3$ (lab). This is a \emph{design rule}: to correct one error, choose $H$ whose columns are non-zero and distinct. With $m=n-k$ rows there are $2^m-1$ non-zero columns, so $n\le2^m-1$, the sphere-packing bound of Chapter~16 again. Using all $2^m-1$ columns is the Hamming code (Chapter~20).
+
+\begin{keyresult}
+\textbf{Matrices of a linear code.} $\mathbf c=\mathbf mG$; $\mathbf cH^{\mathsf T}=\mathbf0$ iff $\mathbf c$ is a codeword; for systematic $G=[I\mid P]$, $H=[P^{\mathsf T}\mid I]$. $\dmin$ is the smallest number of columns of $H$ summing to $\mathbf 0$.
+\end{keyresult}
+
+\section{The Dual Code}
+\label{sec:gm-dual}
+
+\paragraph{Definition.} The $(n-k)$ rows of $H$ are independent words, so they are the basis of a linear $(n,n-k)$ code, the \emph{dual code} $\mathcal C^{\perp}$. By \cref{eq:gm-check} every dual word is orthogonal to every codeword: the sum $\sum_jc_jd_j$ (mod $2$) is $0$. For the $(7,4)$ code the dual has $2^3=8$ words, listed in the lab: $0000000$ and seven words that all have weight $4$ ($0010111$, $0101110$, $0111001$, $1001011$, $1011100$, $1100101$, $1110010$). So its $\dmin$ is $4$. All $16\times8$ orthogonality checks succeed (lab). Duality swaps the roles: $G$ of the dual is $H$ of the code and vice versa.
+
+\begin{sanitycheck}
+Sizes: $|\mathcal C|\cdot|\mathcal C^{\perp}|=2^k\cdot2^{n-k}=2^n=128$ for $n=7$: $16\cdot8=128$. Also $\mathcal C$ and $\mathcal C^{\perp}$ meet in $\mathbf0$ only in this example (the dual's words have weight $4$ and the $(7,4)$ code's weight-$4$ words are different). \emph{The size relation holds.}
+\end{sanitycheck}
+
+\begin{commonmistake}
+\textbf{Confusing $G$ and $H$.} Both are matrices with $n$ columns, but $G$ has $k$ rows and \emph{makes} codewords, while $H$ has $n-k$ rows and \emph{tests} words. Multiplying a received word by $G^{\mathsf T}$ tells nothing useful. A quick check is the shape: $\mathbf mG$ is a length-$n$ word, $\mathbf rH^{\mathsf T}$ is a length-$(n-k)$ vector.
+\end{commonmistake}
+
+\begin{intuition}
+$G$ is a recipe: pick some of the $k$ ingredients and add them. $H$ is a list of $n-k$ rules a finished product must satisfy. Every dish from the recipe passes every rule; and the rules are so many that nothing outside the recipe passes them all.
+\end{intuition}
+
+\begin{chemlens}
+$G$ and $H$ resemble a synthesis route and a quality-control assay: one produces the compound, the other tests a sample for being the right one by checking several properties at once. Where the analogy fails: an assay can give false passes for impurities that happen to share its tested properties, while a parity check detects \emph{exactly} the non-codewords (all errors but those that are themselves codewords).
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Standards specify codes by matrices of exactly this kind. Short block codes are listed by $G$ or $H$; long LDPC codes (Chapter~31) are specified by a very sparse $H$, and decoded with algorithms that use $H$ directly (Chapter~32).
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:gm-lab}
+
+\lstinputlisting[caption={The $(7,4)$ code: $G$, $H$, $GH^{\mathsf T}=0$, $\dmin$ from columns, the dual code.},label={lst:gm-lab}]{code/ch18_matrices.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+G = [I | P]
+  1000110
+  0100011
+  0010111
+  0001101
+H = [P^T | I]
+  1011100
+  1110010
+  0111001
+G H^T = 000 000 000 000 (rows)
+message  codeword  syndrome
+  0000   0000000   000
+  0001   0001101   000
+  0010   0010111   000
+  0011   0011010   000
+  0100   0100011   000
+  0101   0101110   000
+  0110   0110100   000
+  0111   0111001   000
+  1000   1000110   000
+  1001   1001011   000
+  1010   1010001   000
+  1011   1011100   000
+  1100   1100101   000
+  1101   1101000   000
+  1110   1110010   000
+  1111   1111111   000
+columns of H: 110 011 111 101 100 010 001
+all columns non-zero: True ; all distinct: True
+smallest set of columns adding to zero has size 3 (columns [1, 2, 4]), so d_min = 3
+dual code (generated by H): 0000000 0010111 0101110 0111001 1001011 1011100 1100101 1110010
+weights of the dual words: [0, 4, 4, 4, 4, 4, 4, 4]
+every code word is orthogonal to every dual word: True
+sent 0101110, received 0111110, syndrome 111  (= column 3 of H: 111)
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Encoding: $\mathbf c=\mathbf mG$; systematic $G=[I_k\mid P]$ gives $\mathbf c=(\mathbf m,\mathbf mP)$.
+    \item Testing: $\mathbf cH^{\mathsf T}=\mathbf0$; $H=[P^{\mathsf T}\mid I_{n-k}]$ because $GH^{\mathsf T}=P+P=0$.
+    \item Each row of $H$ is a parity equation.
+    \item $\dmin$ = smallest number of columns of $H$ summing to zero; distinct non-zero columns give $\dmin\ge3$.
+    \item The dual code, generated by $H$, has $2^{n-k}$ words; for $(7,4)$ all non-zero dual words have weight $4$.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Encode $\mathbf m=0110$ with the $(7,4)$ generator matrix of this chapter.
+
+\exercise[Warm-up] For the $(6,3)$ code with $P=\begin{pmatrix}1&1&0\\0&1&1\\1&0&1\end{pmatrix}$ write $G$ and $H$.
+
+\exercise[Calculation] Use $H$ of the $(6,3)$ code to test whether $101011$ is a codeword.
+
+\exercise[Calculation] Test $110011$ with the same $H$.
+
+\exercise[Calculation] Find $\dmin$ of the $(6,3)$ code from the columns of its $H$.
+
+\exercise[Calculation] How many rows must $H$ have to hold all non-zero columns of length $m$, and what $(n,k)$ results for $m=4$? What are the shapes of $G$ and $H$?
+
+\exercise[Calculation] The dual of the $(7,4)$ code has how many words, and what is its rate?
+
+\exercise[Concept] Show in two lines why $GH^{\mathsf T}=0$ for a systematic code.
+
+\exercise[Concept] Why do distinct non-zero columns of $H$ guarantee $\dmin\ge3$?
+
+\exercise[Lab] In the lab, what are the weights of the non-zero words of the dual of the $(7,4)$ code?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{18.1:} Rows $2$ and $3$: $0100011\oplus0010111=0110100$.
+
+\textbf{18.2:} $G=\begin{pmatrix}1&0&0&1&1&0\\0&1&0&0&1&1\\0&0&1&1&0&1\end{pmatrix}$; $P^{\mathsf T}=\begin{pmatrix}1&0&1\\1&1&0\\0&1&1\end{pmatrix}$ so $H=\begin{pmatrix}1&0&1&1&0&0\\1&1&0&0&1&0\\0&1&1&0&0&1\end{pmatrix}$.
+
+\textbf{18.3:} For $\mathbf r=101011$: row $1$: $r_1\oplus r_3\oplus r_4=1\oplus1\oplus0=0$; row $2$: $r_1\oplus r_2\oplus r_5=1\oplus0\oplus1=0$; row $3$: $r_2\oplus r_3\oplus r_6=0\oplus1\oplus1=0$. Syndrome $000$: a codeword.
+
+\textbf{18.4:} For $\mathbf r=110011$: row $1$: $1\oplus0\oplus0=1$; so it fails: not a codeword (row $2$: $1\oplus1\oplus1=1$, row $3$: $1\oplus0\oplus1=0$; syndrome $110$).
+
+\textbf{18.5:} The columns are $110,\,011,\,101,\,100,\,010,\,001$, all non-zero and distinct, so $\dmin\ge3$; $110\oplus011\oplus101=000$, so $\dmin=3$.
+
+\textbf{18.6:} There are $2^m-1$ non-zero columns, so $H$ has $m$ rows and $n=2^m-1$ columns; for $m=4$, $n=15$, $k=11$. $G$ is $11\times15$ and $H$ is $4\times15$.
+
+\textbf{18.7:} $2^{3}=8$ words; length $7$, dimension $3$, rate $3/7=0.4286$.
+
+\textbf{18.8:} $GH^{\mathsf T}=[I\mid P]\binom{P}{I}=IP+PI=P+P=0$, since $x+x=0$ in $\Ftwo$.
+
+\textbf{18.9:} A column set of size $1$ adding to zero would be a zero column; a set of size $2$ would be two equal columns. If neither occurs, the smallest dependent set has at least $3$ columns, so every non-zero codeword has weight at least $3$.
+
+\textbf{18.10:} Seven words, all of weight $4$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Generator and parity-check matrices, dual codes and the column rule for $\dmin$ are treated in \citet{proakis2007} and \citet{mackay2003}; \citet{hamming1950} gives the original $(7,4)$ code. Chapter~19 turns $H$ into a decoder.

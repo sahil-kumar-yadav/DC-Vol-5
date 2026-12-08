@@ -1,0 +1,244 @@
+\chapter{Syndrome Decoding}
+\label{ch:syndrome-decoding}
+
+\begin{prerequisites}
+Chapter~\ref{ch:generator-and-parity-check-matrices} ($G$, $H$, $\mathbf cH^{\mathsf T}=\mathbf0$) and Chapter~\ref{ch:minimum-distance-and-error-correction-capability} (nearest-codeword decoding). A binary symmetric channel with flip probability $p$ is assumed.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Compute the syndrome $\mathbf s=\mathbf rH^{\mathsf T}$ and show that it depends only on the error pattern.
+    \item Build the coset-leader table and the standard array.
+    \item Decode a received word with a table of $2^{n-k}$ entries.
+    \item Compute the exact block error probability of a syndrome decoder.
+    \item State when a syndrome reveals an error without correcting it.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{The Problem: Decoding Without Searching}
+\label{sec:sd-problem}
+
+\paragraph{The problem it solves.} Nearest-codeword decoding compares $\mathbf r$ with all $2^k$ codewords. For $k=12$ that is $4096$ comparisons per word, and for $k=1000$ it is impossible. The syndrome reduces the search to a table with only $2^{n-k}$ entries, and $n-k$ is the small number.
+
+\paragraph{Terms.} The received word is $\mathbf r=\mathbf c+\mathbf e$, where $\mathbf e$ is the \emph{error pattern}: a one in every position the channel flipped. The \emph{syndrome} is $\mathbf s=\mathbf rH^{\mathsf T}$, a vector of $n-k$ bits.
+
+\section{The Syndrome Depends Only on the Error}
+\label{sec:sd-derivation}
+
+Using \cref{eq:gm-check},
+\begin{equation}
+  \mathbf s=\mathbf rH^{\mathsf T}=(\mathbf c+\mathbf e)H^{\mathsf T}=\mathbf cH^{\mathsf T}+\mathbf eH^{\mathsf T}=\mathbf 0+\mathbf eH^{\mathsf T}=\mathbf eH^{\mathsf T}.
+  \label{eq:sd-synd}
+\end{equation}
+The transmitted codeword has disappeared. Two consequences follow.
+\begin{itemize}
+    \item $\mathbf s=\mathbf0$ means $\mathbf e$ is itself a codeword (possibly $\mathbf e=\mathbf0$).
+    \item Two error patterns $\mathbf e_1,\mathbf e_2$ have the same syndrome iff $\mathbf e_1+\mathbf e_2$ is a codeword, that is, iff $\mathbf e_2\in\mathbf e_1+\mathcal C$. The set $\mathbf e_1+\mathcal C$ is called a \emph{coset}.
+\end{itemize}
+
+\paragraph{Decoding rule.} By Chapter~\ref{ch:hamming-distance} the best guess for $\mathbf c$ is the codeword nearest to $\mathbf r$, so the best guess for $\mathbf e$ is the \emph{lightest} pattern with the observed syndrome. This pattern is the \emph{coset leader}. The decoder computes $\mathbf s$, looks up the leader $\hat{\mathbf e}(\mathbf s)$, and outputs $\hat{\mathbf c}=\mathbf r+\hat{\mathbf e}$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.7cm,every node/.style={font=\small},box/.style={draw,thick,rounded corners,minimum height=1cm,align=center,fill=blue!8}]
+\node (r) {$\mathbf r$};
+\node[box,right=of r] (s) {$\mathbf s=\mathbf rH^{\mathsf T}$};
+\node[box,right=1.5cm of s,fill=green!10] (t) {table\\$\mathbf s\mapsto\hat{\mathbf e}$};
+\node[draw,thick,circle,right=1.5cm of t,inner sep=1pt] (x) {$+$};
+\node[right=1.2cm of x] (c) {$\hat{\mathbf c}$};
+\draw[-{Stealth}] (r)--(s); \draw[-{Stealth}] (s)--(t); \draw[-{Stealth}] (t)--(x) node[midway,above]{$\hat{\mathbf e}$}; \draw[-{Stealth}] (x)--(c);
+\draw[-{Stealth}] (r) -- ++(0,-1.4) -| (x);
+\end{tikzpicture}
+\caption{Syndrome decoder. The table has $2^{n-k}$ rows, one for each syndrome. The received word is also fed forward to the final adder.}
+\label{fig:sd-block}
+\end{figure}
+
+\section{A Complete Example: the \texorpdfstring{$(6,3)$}{(6,3)} Code}
+\label{sec:sd-example}
+
+\paragraph{The code.} $G$ has rows $100110$, $010011$, $001101$, and
+\[
+  H=\begin{pmatrix}1&0&1&1&0&0\\1&1&0&0&1&0\\0&1&1&0&0&1\end{pmatrix}
+\]
+(Chapter~\ref{ch:generator-and-parity-check-matrices}, Exercise~18.2). The columns of $H$ are $110,\,011,\,101,\,100,\,010,\,001$. The code has $8$ codewords and $\dmin=3$, so it corrects $t=1$ error.
+
+\paragraph{Building the table.} There are $2^{n-k}=8$ syndromes. Take error patterns by increasing weight and record the first pattern for each syndrome.
+\begin{itemize}
+    \item Weight $0$: $\mathbf e=\mathbf0$ gives $\mathbf s=000$.
+    \item Weight $1$: a single error in position $j$ gives $\mathbf s=\mathbf h_j$, the $j$-th column. The six columns are distinct and non-zero, so they fill six more syndromes.
+    \item Weight $2$: only syndrome $111$ is left. Patterns $\mathbf e_i+\mathbf e_j$ give $\mathbf h_i\oplus\mathbf h_j$; for instance $\mathbf h_3\oplus\mathbf h_5=101\oplus010=111$. Also $\mathbf h_2\oplus\mathbf h_4=011\oplus100=111$ and $\mathbf h_1\oplus\mathbf h_6=110\oplus001=111$. Three weight-$2$ patterns tie. Any may be chosen; we take $001010$.
+\end{itemize}
+The table is:
+\begin{center}
+\begin{tabular}{c|cccccccc}
+$\mathbf s$ & $000$ & $110$ & $011$ & $101$ & $100$ & $010$ & $001$ & $111$\\\hline
+$\hat{\mathbf e}$ & $000000$ & $100000$ & $010000$ & $001000$ & $000100$ & $000010$ & $000001$ & $001010$
+\end{tabular}
+\end{center}
+This agrees with the lab (weight counts: $1$ of weight $0$, $6$ of weight $1$, $1$ of weight $2$).
+
+\paragraph{The standard array.} Writing each coset as a row, with codewords across the top (sorted by weight), gives the \emph{standard array}:
+\begin{center}
+\scriptsize
+\begin{tabular}{c|cccccccc}
+$\mathbf s$ & \multicolumn{8}{c}{coset $=\hat{\mathbf e}+\mathcal C$ (first entry is the leader)}\\\hline
+$000$ & 000000 & 001101 & 010011 & 100110 & 111000 & 011110 & 101011 & 110101\\
+$001$ & 000001 & 001100 & 010010 & 100111 & 111001 & 011111 & 101010 & 110100\\
+$010$ & 000010 & 001111 & 010001 & 100100 & 111010 & 011100 & 101001 & 110111\\
+$100$ & 000100 & 001001 & 010111 & 100010 & 111100 & 011010 & 101111 & 110001\\
+$101$ & 001000 & 000101 & 011011 & 101110 & 110000 & 010110 & 100011 & 111101\\
+$011$ & 010000 & 011101 & 000011 & 110110 & 101000 & 001110 & 111011 & 100101\\
+$110$ & 100000 & 101101 & 110011 & 000110 & 011000 & 111110 & 001011 & 010101\\
+$111$ & 001010 & 000111 & 011001 & 101100 & 110010 & 010100 & 100001 & 111111
+\end{tabular}
+\end{center}
+Every one of the $64$ words of $\Ftwo^6$ appears exactly once. A received word in a column is decoded to the codeword at the top of that column: the decoder subtracts the leader.
+
+\begin{workedexample}[Decoding one word]
+Send $\mathbf m=101$: $\mathbf c=100110\oplus001101=101011$. The channel flips bit $2$: $\mathbf r=111011$. Syndrome:
+Row $1$ ($101100$): $r_1\oplus r_3\oplus r_4=1\oplus1\oplus0=0$. Row $2$ ($110010$): $r_1\oplus r_2\oplus r_5=1\oplus1\oplus1=1$. Row $3$ ($011001$): $r_2\oplus r_3\oplus r_6=1\oplus1\oplus1=1$. So $\mathbf s=011=\mathbf h_2$. The table gives $\hat{\mathbf e}=010000$, and $\hat{\mathbf c}=111011\oplus010000=101011$: correct (lab).
+\end{workedexample}
+
+\begin{sanitycheck}
+Row $011$ of the standard array contains $111011$ in the column headed $101011$. The same answer, by a second method. Also each coset has $8=2^k$ words and $8$ cosets give $64=2^6$ words. \emph{The array is consistent.}
+\end{sanitycheck}
+
+\section{Exact Block Error Probability}
+\label{sec:sd-perf}
+
+\paragraph{Derivation.} The decoder is right exactly when the true error pattern is a coset leader (then $\hat{\mathbf e}=\mathbf e$). If it is not a leader, the decoder subtracts a different pattern and lands on a different codeword. A pattern of weight $w$ has probability $p^wq^{n-w}$ with $q=1-p$, so
+\begin{equation}
+  P_{\mathrm{block}}=1-\sum_{\mathbf e\ \text{leader}}p^{\wH(\mathbf e)}q^{n-\wH(\mathbf e)}=1-\sum_{w}\alpha_wp^wq^{n-w},
+  \label{eq:sd-pblock}
+\end{equation}
+where $\alpha_w$ is the number of leaders of weight $w$. For this code $\alpha_0=1,\ \alpha_1=6,\ \alpha_2=1$, so
+\[
+  P_{\mathrm{block}}=1-\bigl(q^6+6pq^5+p^2q^4\bigr).
+\]
+At $p=0.05$ ($q=0.95$): $q^6=0.735092$, $6pq^5=0.232134$, $p^2q^4=0.002036$; the sum is $0.969262$ and $P_{\mathrm{block}}=0.03074$. Uncoded, $3$ bits would fail with probability $1-0.95^3=0.14263$. At $p=0.02$ the formula gives $0.00532$ against $0.05881$ uncoded. The lab simulates $200\,000$ words with a fixed seed and obtains $0.03091$ and $0.00568$, close to the exact values.
+
+\begin{sanitycheck}
+Limit $p\to0$: expand $q^6\approx1-6p+15p^2$, $6pq^5\approx6p-30p^2$, $p^2q^4\approx p^2$, sum $\approx1-14p^2$. So $P_{\mathrm{block}}\approx14p^2$: at $p=0.02$ that is $0.0056$, close to $0.00532$. The leading term counts the weight-$2$ patterns ($15$) minus the one that is corrected ($1$): $14$. \emph{Second method agrees.}
+\end{sanitycheck}
+
+\section{Detection Only}
+\label{sec:sd-detect}
+
+A decoder may also refuse to guess: report ``error'' whenever $\mathbf s\ne\mathbf0$. Then an error goes unnoticed iff $\mathbf e$ is a non-zero codeword. For the $(6,3)$ code there are $7$ non-zero codewords among $63$ non-zero error patterns, so $7$ of the $63$ patterns are undetected; the lab confirms $7/63$. This code detects every pattern of weight $1$ and $2$ ($\dmin-1=2$) and the lab shows no weight-$\le2$ pattern among the seven. The syndrome $111$ is the case where the weight-$2$ leader is a \emph{guess}: three weight-$2$ patterns share it, so a decoder that corrects would be right for only one of them.
+
+\begin{keyresult}
+\textbf{Syndrome decoding.} $\mathbf s=\mathbf rH^{\mathsf T}=\mathbf eH^{\mathsf T}$. Decode to $\hat{\mathbf c}=\mathbf r+\hat{\mathbf e}(\mathbf s)$ with $\hat{\mathbf e}$ the lightest pattern of that syndrome. The table has $2^{n-k}$ entries and $P_{\mathrm{block}}=1-\sum_w\alpha_wp^wq^{n-w}$.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Believing a zero syndrome means no error.} It means only that the error is a codeword. A pattern that turns one codeword into another is undetectable by any decoder, whatever the table.
+\end{commonmistake}
+
+\begin{intuition}
+The syndrome is a fingerprint of the error alone. The decoder never needs to know which codeword was sent: it matches the fingerprint to the most likely culprit and undoes it.
+\end{intuition}
+
+\begin{chemlens}
+Think of identifying an unknown contaminant from a spectrum: the instrument subtracts the known background (the codeword) and the leftover signature (the syndrome) is looked up in a library of contaminants, most common first. Where the analogy fails: a library can have many entries per signature that need a judgement, whereas here exactly one pattern per syndrome is chosen, by weight, and ties are broken arbitrarily.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Table look-up works only for small $n-k$. For long codes the table of $2^{n-k}$ entries is too large, and decoders use algebraic or iterative methods instead (Chapters~21 to~23 and~31 to~34). Syndrome computation remains the first step of the algebraic decoders.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:sd-lab}
+
+\lstinputlisting[caption={Syndrome decoding of the $(6,3)$ code: coset leaders, standard array, a worked decode, exact and simulated block error.},label={lst:sd-lab}]{code/ch19_syndrome.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+H = 101100 / 110010 / 011001
+code words: 000000 001101 010011 011110 100110 101011 110101 111000
+all words pass the check: True
+syndrome -> coset leader (lowest weight, first found)
+  000 -> 000000  (weight 0)
+  001 -> 000001  (weight 1)
+  010 -> 000010  (weight 1)
+  011 -> 010000  (weight 1)
+  100 -> 000100  (weight 1)
+  101 -> 001000  (weight 1)
+  110 -> 100000  (weight 1)
+  111 -> 001010  (weight 2)
+coset leaders by weight: {0: 1, 1: 6, 2: 1}
+standard array (row = coset, first column = leader):
+  000000 001101 010011 011110 100110 101011 110101 111000
+  000001 001100 010010 011111 100111 101010 110100 111001
+  000010 001111 010001 011100 100100 101001 110111 111010
+  010000 011101 000011 001110 110110 111011 100101 101000
+  000100 001001 010111 011010 100010 101111 110001 111100
+  001000 000101 011011 010110 101110 100011 111101 110000
+  100000 101101 110011 111110 000110 001011 010101 011000
+  001010 000111 011001 010100 101100 100001 111111 110010
+sent 101011, received 111011, syndrome 011, leader 010000, decoded 101011, correct: True
+BSC(p): exact P(block error) from the leaders, simulated, and uncoded 3 bits
+  p = 0.05: exact 0.03074, simulated 0.03091, uncoded 0.14263
+  p = 0.02: exact 0.00532, simulated 0.00568, uncoded 0.05881
+detection only: error patterns missed (themselves code words): 7 of 63
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item $\mathbf s=\mathbf rH^{\mathsf T}=\mathbf eH^{\mathsf T}$: the syndrome sees only the error.
+    \item Decode by looking up the coset leader of $\mathbf s$ and adding it to $\mathbf r$.
+    \item The table has $2^{n-k}$ rows instead of $2^k$ codeword comparisons.
+    \item $P_{\mathrm{block}}=1-\sum_w\alpha_wp^wq^{n-w}$; for the $(6,3)$ code $0.0307$ at $p=0.05$ against $0.1426$ uncoded.
+    \item Detection only: errors that are codewords pass unnoticed ($7$ of $63$ patterns here).
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Compute the syndrome of $\mathbf r=100110$ for the $(6,3)$ code.
+
+\exercise[Warm-up] Compute the syndrome of $\mathbf r=010110$ and decode it.
+
+\exercise[Calculation] The word $\mathbf r=110101$ is received. Decode it with the table.
+
+\exercise[Calculation] The word $\mathbf r=111111$ is received. Find the syndrome and the decoded codeword.
+
+\exercise[Calculation] Evaluate $P_{\mathrm{block}}$ for the $(6,3)$ code at $p=0.1$.
+
+\exercise[Calculation] How many entries does a syndrome table have for a $(15,11)$ code, and for a $(23,12)$ code? Compare with $2^k$.
+
+\exercise[Concept] Why do all words in one coset have the same syndrome?
+
+\exercise[Concept] Why is it enough to tabulate one leader per syndrome rather than every error pattern?
+
+\exercise[Concept] Give a pattern of two bit errors for the $(6,3)$ code which the correcting decoder turns into a wrong codeword.
+
+\exercise[Lab] In the lab, how many of the $63$ non-zero error patterns go undetected?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{19.1:} $100110$ is the first row of $G$, a codeword, so $\mathbf s=000$.
+
+\textbf{19.2:} $\mathbf r=010110$: row $1$: $r_1\oplus r_3\oplus r_4=0\oplus0\oplus1=1$; row $2$: $r_1\oplus r_2\oplus r_5=0\oplus1\oplus1=0$; row $3$: $r_2\oplus r_3\oplus r_6=1\oplus0\oplus0=1$. So $\mathbf s=101=\mathbf h_3$, leader $001000$, $\hat{\mathbf c}=010110\oplus001000=011110$, a codeword (it is in the array).
+
+\textbf{19.3:} $110101$ is a codeword in the array's last column ($\mathbf s=000$), so it is returned unchanged.
+
+\textbf{19.4:} $\mathbf r=111111$: row $1$: $1\oplus1\oplus1=1$; row $2$: $1$; row $3$: $1$. $\mathbf s=111$, leader $001010$, $\hat{\mathbf c}=111111\oplus001010=110101$.
+
+\textbf{19.5:} $q=0.9$: $q^6=0.531441$, $6pq^5=0.6\cdot0.59049=0.354294$, $p^2q^4=0.01\cdot0.6561=0.006561$. Sum $0.892296$, $P_{\mathrm{block}}=0.1077$. (Uncoded $1-0.9^3=0.271$.)
+
+\textbf{19.6:} $2^{4}=16$ entries for $(15,11)$ against $2^{11}=2048$; $2^{11}=2048$ entries for $(23,12)$ against $2^{12}=4096$.
+
+\textbf{19.7:} Words $\mathbf r_1,\mathbf r_2$ in one coset differ by a codeword $\mathbf c$, and $\mathbf cH^{\mathsf T}=\mathbf0$, so $\mathbf r_1H^{\mathsf T}=\mathbf r_2H^{\mathsf T}$.
+
+\textbf{19.8:} Decoding depends on the syndrome only; all patterns with the same syndrome are indistinguishable at the decoder, so the decoder needs just the most likely one for each syndrome.
+
+\textbf{19.9:} Errors in bits $1$ and $2$: $\mathbf e=110000$, $\mathbf s=\mathbf h_1\oplus\mathbf h_2=110\oplus011=101=\mathbf h_3$; the decoder removes bit $3$ and the result differs from the sent word.
+
+\textbf{19.10:} $7$ ($7/63$).
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Syndromes, cosets and the standard array are developed in \citet{proakis2007} and \citet{mackay2003}. Slepian introduced the standard array; the reference is not in our bibliography. Chapter~20 applies all of this to the Hamming codes.

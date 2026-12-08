@@ -1,0 +1,326 @@
+\chapter{Minimum Distance and Error-Correction Capability}
+\label{ch:minimum-distance-and-error-correction-capability}
+
+\begin{prerequisites}
+Chapter~\ref{ch:hamming-distance} (Hamming distance, balls $V(n,t)$, $\dmin$, nearest-codeword decoding) and Volume~2, Chapter~17 (the binomial distribution).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item State and prove how many errors a code with minimum distance $\dmin$ can detect and correct.
+    \item State how many erasures it can correct, and how errors and erasures trade off.
+    \item Compute the block error probability of a $t$-error-correcting code on a BSC.
+    \item Derive the sphere-packing bound and recognise perfect codes.
+    \item Derive the Singleton bound and use both bounds to rule out codes that cannot exist.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: What Does \texorpdfstring{$\dmin$}{d min} Promise?}
+\label{sec:md-motivation}
+
+\paragraph{The problem it solves.} Chapter~\ref{ch:hamming-distance} defined $\dmin$. Now we turn it into guarantees: for a code with a given $\dmin$, exactly how many errors are always found, and how many are always repaired? And how large can a code with a given $\dmin$ be?
+
+\paragraph{Terms.} A code \emph{detects} $s$ errors if every pattern of $1$ to $s$ errors yields a word that is not a codeword. It \emph{corrects} $t$ errors if the nearest-codeword decoder returns the sent codeword whenever at most $t$ bits are flipped. An \emph{erasure} is a position whose value is lost but whose location is known (Chapter~\ref{ch:channel-models}).
+
+\section{Detection}
+\label{sec:md-detect}
+
+\paragraph{Claim.} A code with minimum distance $\dmin$ detects every pattern of up to $\dmin-1$ errors.
+
+\paragraph{Proof.} Send $\mathbf c$ and suppose $s$ bits flip, so the received word $\mathbf r$ has $\dH(\mathbf c,\mathbf r)=s$. If $\mathbf r$ were another codeword, then $\dH(\mathbf c,\mathbf r)\ge\dmin$ by definition. So $s\ge\dmin$. Hence for $1\le s\le\dmin-1$ the received word is not a codeword, and the receiver sees that something is wrong. \qed
+
+For the single parity code $\dmin=2$: it detects one error and no more guaranteed (Chapter~\ref{ch:redundancy-and-error-protection}). For the $3\times3$ parity grid $\dmin=4$: it detects every pattern of up to three errors, and the lab of Chapter~14 confirmed all $16$, $120$ and $560$ patterns of one, two and three errors.
+
+\section{Correction}
+\label{sec:md-correct}
+
+\paragraph{Claim.} A code corrects every pattern of up to $t$ errors if and only if $\dmin\ge2t+1$. So
+\begin{equation}
+  t=\Bigl\lfloor\frac{\dmin-1}2\Bigr\rfloor.
+  \label{eq:md-t}
+\end{equation}
+
+\paragraph{Proof of ``if''.} Let $\mathbf c$ be sent, $\mathbf r$ received with $\dH(\mathbf c,\mathbf r)\le t$, and let $\mathbf c'\ne\mathbf c$ be any other codeword. By the triangle inequality,
+\[
+  \dH(\mathbf c,\mathbf c')\le\dH(\mathbf c,\mathbf r)+\dH(\mathbf r,\mathbf c')\;\Rightarrow\;\dH(\mathbf r,\mathbf c')\ge\dmin-\dH(\mathbf c,\mathbf r)\ge2t+1-t=t+1>\dH(\mathbf r,\mathbf c).
+\]
+So $\mathbf c$ is strictly the nearest codeword and the decoder returns it. \qed
+
+\paragraph{Proof of ``only if''.} If $\dmin\le2t$, take two codewords at distance $\dmin$ and a word $\mathbf r$ on a shortest path between them, with $\lceil\dmin/2\rceil\le t$ steps from one codeword and $\lfloor\dmin/2\rfloor$ from the other. Then $\mathbf r$ is at least as close to one codeword as to the other, so some pattern of at most $t$ errors is not corrected. \qed
+
+In words: balls of radius $t$ around codewords do not overlap exactly when $\dmin\ge2t+1$ (\cref{fig:md-balls}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\foreach \i in {0,...,4}{\fill (\i*1.5,0) circle (2pt); \node[font=\tiny,below] at (\i*1.5,-0.1) {\i};}
+\fill[blue!70!black] (0,0) circle (3pt); \fill[red!70!black] (6,0) circle (3pt);
+\node[font=\scriptsize,above,blue!70!black] at (0,0.15) {$\mathbf c$};
+\node[font=\scriptsize,above,red!70!black] at (6,0.15) {$\mathbf c'$};
+\draw[blue!70!black,thick] (-0.2,0.6) -- (1.7,0.6) node[midway,above,font=\scriptsize] {ball, $t=1$};
+\draw[red!70!black,thick] (4.3,0.6) -- (6.2,0.6) node[midway,above,font=\scriptsize] {ball, $t=1$};
+\draw[<->] (0,-0.9) -- node[below,font=\scriptsize] {$\dmin=4$ steps} (6,-0.9);
+\node[font=\scriptsize,align=center] at (3,1.5) {step $2$: distance $2$ from both,\\no unique nearest codeword};
+\draw[-{Stealth}] (3,1.15) -- (3,0.15);
+\end{tikzpicture}
+\caption{Words along a shortest path between two codewords $\mathbf c$ and $\mathbf c'$ with $\dmin=4$ (the dots are the words at step $0,1,\dots,4$ from $\mathbf c$). Radius-$1$ balls are disjoint, so $t=1$ is guaranteed. The word at step $2$ is equally near both codewords, so two errors may be mis-corrected: $t=2$ is not guaranteed. With $\dmin=5$ the middle words would be $2$ steps from one codeword and $3$ from the other, and $t=2$ would work.}
+\label{fig:md-balls}
+\end{figure}
+
+\begin{sanitycheck}
+For $\dmin=3$ (the $(5,2)$ code of Chapter~\ref{ch:hamming-distance}): $t=\lfloor(3-1)/2\rfloor=1$. The lab confirmed all five single errors were corrected and that a two-error pattern was mis-corrected. For $\dmin=4$ the formula still gives $t=1$: the extra unit of distance cannot buy a second correctable error, but it lets us \emph{detect} two errors at the same time (below). \emph{Consistent.}
+\end{sanitycheck}
+
+\section{Erasures and Combinations}
+\label{sec:md-erasures}
+
+\paragraph{Erasures.} Suppose $e$ positions are erased. Delete these positions from all codewords. Two codewords that differed in at least $\dmin$ positions now differ in at least $\dmin-e$. If $e\le\dmin-1$ this is at least $1$: the codewords remain distinct, so only one fits the received symbols. Hence a code corrects up to $\dmin-1$ erasures, \emph{twice} as many as errors.
+
+\paragraph{Errors and erasures together.} With $t$ errors and $e$ erasures the received word, restricted to the $n-e$ unerased positions, must still be within $t$ of the right codeword and at distance more than $t$ from every other, which needs $\dmin-e\ge2t+1$:
+\begin{equation}
+  2t+e\le\dmin-1.
+  \label{eq:md-te}
+\end{equation}
+\Cref{tab:md-dmin} lists what each $\dmin$ buys. Each erasure costs one unit of distance, each error two: the erasure is cheaper because its position is known.
+
+\begin{table}[H]
+\centering
+\caption{Guarantees from a minimum distance $\dmin$ (lab).}
+\label{tab:md-dmin}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$\dmin$ & errors detected & errors corrected $t$ & erasures corrected \\
+\midrule
+$1$ & $0$ & $0$ & $0$ \\
+$2$ & $1$ & $0$ & $1$ \\
+$3$ & $2$ & $1$ & $2$ \\
+$4$ & $3$ & $1$ & $3$ \\
+$5$ & $4$ & $2$ & $4$ \\
+$6$ & $5$ & $2$ & $5$ \\
+$7$ & $6$ & $3$ & $6$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Correct and detect.} A code with $\dmin=4$ can correct one error \emph{and} detect two: if the nearest codeword is at distance $1$, correct; if the received word is at distance $2$ from several codewords, flag it. This is the property of the extended Hamming code of Chapter~20.
+
+\section{Block Error Probability of a \texorpdfstring{$t$}{t}-Error-Correcting Code}
+\label{sec:md-pblock}
+
+\paragraph{Formula.} If the decoder is guaranteed to succeed with at most $t$ flips, the chance that the guarantee \emph{fails} is the chance of more than $t$ flips among $n$ bits:
+\begin{equation}
+  P_{\mathrm{block}}=\sum_{i=t+1}^{n}\binom ni p^i(1-p)^{n-i}.
+  \label{eq:md-pblock}
+\end{equation}
+This is the exact block error probability for a perfect code (see below) and an upper bound on it for other codes with a nearest-codeword decoder (which sometimes succeeds even with more than $t$ flips).
+
+\paragraph{Numbers (lab).} $p=0.01$: uncoded $4$ bits $3.94\times10^{-2}$; $(7,4)$ with $t=1$: $2.03\times10^{-3}$; $(15,11)$ with $t=1$: $9.63\times10^{-3}$; $(23,12)$ with $t=3$: $7.6\times10^{-5}$. At $p=0.001$: $4.0\times10^{-3}$, $2.1\times10^{-5}$, $1.0\times10^{-4}$, $8.7\times10^{-9}$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\textwidth,height=6.4cm,xmode=log,ymode=log,xlabel={bit error probability $p$},ylabel={block error probability},xmin=8e-4,xmax=0.12,ymin=1e-9,ymax=1,grid=both,grid style={gray!25},legend style={font=\scriptsize,at={(0.03,0.03)},anchor=south west}]
+\addplot[thick,dashed,mark=*,red!70!black] coordinates {(0.001,3.9940e-03) (0.003,1.1946e-02) (0.01,3.9404e-02) (0.03,1.1471e-01) (0.1,3.4390e-01)};
+\addplot[thick,mark=*,blue!70!black] coordinates {(0.001,2.0930e-05) (0.003,1.8712e-04) (0.01,2.0310e-03) (0.03,1.7093e-02) (0.1,1.4969e-01)};
+\addplot[thick,dashed,mark=square*,orange!80!black] coordinates {(0.001,1.1934e-02) (0.003,3.5412e-02) (0.01,1.1362e-01) (0.03,3.0616e-01) (0.1,7.1757e-01)};
+\addplot[thick,mark=square*,green!40!black] coordinates {(0.001,8.7214e-09) (0.003,6.8527e-07) (0.01,7.6053e-05) (0.03,4.5410e-03) (0.1,1.9273e-01)};
+\legend{uncoded $4$ bits,{$(7,4)$ code},uncoded $12$ bits,{$(23,12)$ code}}
+\end{axis}
+\end{tikzpicture}
+\caption{Block error probability from \cref{eq:md-pblock}: coded (solid) against uncoded blocks of the same number of message bits (dashed). At small $p$ a code with $t=1$ falls like $p^2$ and one with $t=3$ like $p^4$. At $p=0.1$ the $(23,12)$ code is still better than the uncoded word, though much less so.}
+\label{fig:md-pblock}
+\end{figure}
+
+\begin{sanitycheck}
+At small $p$ the dominant term is $i=t+1$: $\binom n{t+1}p^{t+1}$. For $(7,4)$ at $p=0.001$: $\binom72p^2=21\times10^{-6}=2.1\times10^{-5}$ matches the table value $2.093\times10^{-5}$. For $(23,12)$: $\binom234p^4=8855\times10^{-12}=8.9\times10^{-9}$ against $8.72\times10^{-9}$. \emph{Both match.}
+\end{sanitycheck}
+
+\section{The Sphere-Packing Bound and Perfect Codes}
+\label{sec:md-packing}
+
+\paragraph{The problem it solves.} How many codewords can a code of length $n$ have if it must correct $t$ errors? More codewords means a higher rate, but codewords need room.
+
+\paragraph{Derivation.} The balls of radius $t$ around the $M=2^k$ codewords are disjoint (by \cref{eq:md-t}) and each holds $V(n,t)$ words. All of them fit in the $2^n$ words of the space:
+\begin{equation}
+  2^k\,V(n,t)\le2^n\quad\Longleftrightarrow\quad k\le n-\log_2V(n,t).
+  \label{eq:md-packing}
+\end{equation}
+This is the \emph{sphere-packing} (or Hamming) bound. If equality holds the balls tile the space with no gaps, and the code is \emph{perfect}.
+
+\paragraph{Examples (lab).}
+\begin{center}
+\begin{tabular}{@{}cccccl@{}}
+\toprule
+$(n,k)$ & $t$ & $V(n,t)$ & $2^kV$ & $2^n$ & verdict \\
+\midrule
+$(5,2)$ & $1$ & $6$ & $24$ & $32$ & allowed \\
+$(7,4)$ & $1$ & $8$ & $128$ & $128$ & perfect \\
+$(8,4)$ & $1$ & $9$ & $144$ & $256$ & allowed \\
+$(15,11)$ & $1$ & $16$ & $32\,768$ & $32\,768$ & perfect \\
+$(23,12)$ & $3$ & $2048$ & $8\,388\,608$ & $8\,388\,608$ & perfect \\
+$(10,6)$ & $1$ & $11$ & $704$ & $1024$ & allowed \\
+$(10,7)$ & $1$ & $11$ & $1408$ & $1024$ & \textbf{impossible} \\
+\bottomrule
+\end{tabular}
+\end{center}
+No binary $(10,7)$ code can correct a single error, because even all $1024$ words cannot hold $128$ disjoint balls of $11$ words. The $(7,4)$ example is checked by brute force in the lab: the $16$ balls of radius $1$ cover all $128$ words, none twice. The $(23,12)$ code is the binary Golay code, whose existence we quote without proof. The repetition code of odd length $n$ is also perfect, with $k=1$ and $t=(n-1)/2$: $2\cdot V(n,(n-1)/2)=2\cdot2^{n-1}=2^n$. The perfect binary codes (apart from trivial ones) are the Hamming codes and the Golay code, a classification quoted without proof.
+
+\begin{table}[H]
+\centering
+\caption{Largest $k$ allowed by the sphere-packing bound (lab).}
+\label{tab:md-kmax}
+\begin{tabular}{@{}rccc@{}}
+\toprule
+$n$ & $t=1$ & $t=2$ & $t=3$ \\
+\midrule
+$7$ & $4$ & $2$ & $1$ \\
+$10$ & $6$ & $4$ & $2$ \\
+$15$ & $11$ & $8$ & $5$ \\
+$23$ & $18$ & $14$ & $12$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{sanitycheck}
+The table reads sensibly: allowing more errors to be corrected ($t$ larger) always reduces $k$; and for $n=7$, $t=3$ gives $k=1$, which is the repetition code. For $n=23$, $t=3$ the bound allows $k=12$, achieved by the Golay code. \emph{The bound is met in the three perfect cases.}
+\end{sanitycheck}
+
+\begin{commonmistake}
+\textbf{Thinking the bound says a code exists.} It is a necessary condition only. The bound allows $(8,4)$ with $t=1$ ($144\le256$) and such a code does exist, but the bound also allows many parameter sets for which no code is known; the packing balls may not be arrangeable without gaps.
+\end{commonmistake}
+
+\section{The Singleton Bound}
+\label{sec:md-singleton}
+
+\paragraph{Derivation.} Take a code with $2^k$ words of length $n$ and minimum distance $\dmin$. Delete the first $\dmin-1$ positions of every codeword. Two different codewords differ in at least $\dmin$ positions, so after deleting $\dmin-1$ positions they still differ in at least one: the shortened words are all distinct. There are only $2^{n-\dmin+1}$ words of that length, so $2^k\le2^{n-\dmin+1}$:
+\begin{equation}
+  \dmin\le n-k+1.
+  \label{eq:md-singleton}
+\end{equation}
+Codes meeting it are called \emph{maximum distance separable} (MDS). The repetition code $(n,1)$ has $\dmin=n$: MDS. The single parity code $(n,n-1)$ has $\dmin=2$: MDS. Between these extremes no binary code is MDS (quoted without proof), but codes over larger symbol alphabets can be: the Reed--Solomon codes of Chapter~23 are MDS, which is why they are so efficient.
+
+\begin{sanitycheck}
+$(7,4)$ Hamming: Singleton allows $\dmin\le4$, the code has $3$: allowed, not MDS. $(7,1)$: bound $7$, actual $7$: meets it. Combine with sphere-packing: for $(7,4)$ with $t=1$, $\dmin=3$ and $2^4\cdot8=2^7$ (perfect); the two bounds do not contradict each other. \emph{Agreed.}
+\end{sanitycheck}
+
+\begin{keyresult}
+\textbf{Capability of a code.} It detects $\dmin-1$ errors, corrects $t=\lfloor(\dmin-1)/2\rfloor$ errors, or corrects $\dmin-1$ erasures; combinations need $2t+e\le\dmin-1$. Its size obeys $2^kV(n,t)\le2^n$ (sphere-packing) and $\dmin\le n-k+1$ (Singleton).
+\end{keyresult}
+
+\begin{intuition}
+Think of seating guests in a room so that nobody overhears a neighbour: each guest needs a ``personal space'' of radius $t$, and the room has only so many seats. Packing says how many guests fit; Singleton says how far apart they can be if each is described by $k$ coordinates out of $n$.
+\end{intuition}
+
+\begin{chemlens}
+Packing codewords with non-overlapping balls resembles packing molecules into a crystal: each molecule needs its exclusion volume. A perfect code is a crystal with no voids. Where the analogy fails: crystals form in $3$ dimensions with physical forces; codes live in $n$-dimensional binary space, where almost all of a ball's volume sits near its surface.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} The bounds of this chapter are exact mathematical facts. In practice, codes are chosen to approach them for the target $t$ (for example the Golay code, once used in deep-space telemetry, as far as I know, though I give no mission details), while modern systems with soft-decision decoding (Parts~V and~VI) go beyond what a hard-decision $t$-error-correcting decoder can do.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:md-lab}
+
+\lstinputlisting[caption={What $\dmin$ buys, packing and Singleton bounds, a perfect-code check and block error probabilities.},label={lst:md-lab}]{code/ch16_min_distance.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+d_min  detect  correct  correct erasures  (t errors and e erasures need 2t + e <= d_min - 1)
+   1       0        0                 0
+   2       1        0                 1
+   3       2        1                 2
+   4       3        1                 3
+   5       4        2                 4
+   6       5        2                 5
+   7       6        3                 6
+sphere-packing bound: 2^k * V(n,t) <= 2^n
+  (n,k,t) = (5,2,1): V = 6, 2^k V = 24, 2^n = 32  ok
+  (n,k,t) = (7,4,1): V = 8, 2^k V = 128, 2^n = 128  equality: perfect
+  (n,k,t) = (8,4,1): V = 9, 2^k V = 144, 2^n = 256  ok
+  (n,k,t) = (15,11,1): V = 16, 2^k V = 32768, 2^n = 32768  equality: perfect
+  (n,k,t) = (23,12,3): V = 2048, 2^k V = 8388608, 2^n = 8388608  equality: perfect
+  (n,k,t) = (10,6,1): V = 11, 2^k V = 704, 2^n = 1024  ok
+  (n,k,t) = (10,7,1): V = 11, 2^k V = 1408, 2^n = 1024  IMPOSSIBLE
+largest k allowed by the packing bound
+   n   t=1   t=2   t=3
+   7     4     2     1
+  10     6     4     2
+  15    11     8     5
+  23    18    14    12
+Singleton bound d_min <= n - k + 1
+  (n,k) = (7,4), d_min = 3: bound 4, below it
+  (n,k) = (5,2), d_min = 3: bound 4, below it
+  (n,k) = (8,4), d_min = 4: bound 5, below it
+  (n,k) = (7,1), d_min = 7: bound 7, meets it (MDS)
+  (n,k) = (7,6), d_min = 2: bound 2, meets it (MDS)
+(7,4) code: 16 words, d_min = 3
+radius-1 balls cover 128 of 128 words; words claimed twice: 0
+block error probability = P(more than t errors) on BSC(p)
+  code          rate      p=0.01        p=0.001
+  uncoded 4 bits 1.0000  3.940399e-02  3.994004e-03
+  (7,4) t=1      0.5714  2.031042e-03  2.093010e-05
+  (15,11) t=1    0.7333  9.629773e-03  1.040941e-04
+  (23,12) t=3    0.5217  7.605251e-05  8.721409e-09
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Detects $\dmin-1$ errors; corrects $t=\lfloor(\dmin-1)/2\rfloor$ errors; corrects $\dmin-1$ erasures; $2t+e\le\dmin-1$.
+    \item Block error probability with $t$-error correction: $P(\text{more than }t\text{ errors})\approx\binom n{t+1}p^{t+1}$ at small $p$.
+    \item Sphere-packing: $2^kV(n,t)\le2^n$; equality means a perfect code ($(7,4)$, $(15,11)$, Golay $(23,12)$, odd repetition).
+    \item Singleton: $\dmin\le n-k+1$.
+    \item Both bounds are necessary conditions, not constructions.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] A code has $\dmin=6$. How many errors does it detect, how many does it correct, and how many erasures?
+
+\exercise[Warm-up] A code with $\dmin=7$ meets $t=2$ errors. How many erasures can it correct at the same time?
+
+\exercise[Calculation] What is the largest $k$ allowed by the sphere-packing bound for $n=9$ and $t=1$?
+
+\exercise[Calculation] Show that no binary $(11,8)$ code corrects a single error.
+
+\exercise[Calculation] What does the Singleton bound allow for $\dmin$ of an $(10,6)$ code?
+
+\exercise[Calculation] Find the block error probability of the $(7,4)$ code (with $t=1$) at $p=0.05$.
+
+\exercise[Calculation] Show that the repetition code of length $7$ is perfect.
+
+\exercise[Concept] Why is $\dmin\ge2t+1$ needed to correct $t$ errors, not just $\dmin\ge t+1$?
+
+\exercise[Concept] Why can a code correct twice as many erasures as errors?
+
+\exercise[Lab] Use the lab's numbers to explain why a $(10,7)$ single-error-correcting code cannot exist.
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{16.1:} Detects $5$; corrects $\lfloor5/2\rfloor=2$; corrects $5$ erasures.
+
+\textbf{16.2:} $2t+e\le6$ gives $e\le6-4=2$ erasures.
+
+\textbf{16.3:} $V(9,1)=10$; $2^k\le512/10=51.2$, so $k\le5$.
+
+\textbf{16.4:} $V(11,1)=12$ and $2^8\cdot12=3072>2^{11}=2048$: the balls cannot be disjoint, so no such code exists.
+
+\textbf{16.5:} $\dmin\le10-6+1=5$.
+
+\textbf{16.6:} $1-0.95^7-7(0.05)(0.95)^6=1-0.69834-0.25728=0.0444$.
+
+\textbf{16.7:} $V(7,3)=1+7+21+35=64$, and $2\times64=128=2^7$: equality.
+
+\textbf{16.8:} With $\dmin=t+1$ a word $\mathbf r$ at distance $t$ from $\mathbf c$ can be at distance $1$ from $\mathbf c'$ on the other side; more generally the balls of radius $t$ overlap when $\dmin\le2t$, so some pattern of $t$ errors is as near to a wrong codeword as to the right one.
+
+\textbf{16.9:} An erased position's location is known; deleting it leaves codewords that still differ in $\ge\dmin-e$ positions. An error costs two units because its location is unknown and it may also mimic a different codeword.
+
+\textbf{16.10:} $2^7\cdot V(10,1)=128\cdot11=1408$, larger than $2^{10}=1024$: the balls would need more words than exist.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Proofs of the Hamming, Singleton and related bounds, and the classification of perfect codes, are in \citet{cover2006} and in \citet{proakis2007}; \citet{hamming1950} describes the single-error-correcting codes that meet the packing bound. Chapter~17 describes codes with enough structure to make all of this practical.

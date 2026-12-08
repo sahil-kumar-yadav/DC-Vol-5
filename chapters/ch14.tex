@@ -1,0 +1,241 @@
+\chapter{Redundancy and Error Protection}
+\label{ch:redundancy-and-error-protection}
+
+\begin{prerequisites}
+Chapter~\ref{ch:why-information-theory-is-needed} (the repetition code and its rate), Chapter~\ref{ch:noisy-channel-coding-theorem} (why good codes exist), and Volume~2, Chapter~17 (the binomial distribution).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Define a block code, its rate and its redundancy, and tell error \emph{detection} from error \emph{correction}.
+    \item Add a single parity bit and compute the probability that an error escapes detection.
+    \item Build a two-dimensional parity code, locate a single error with it, and count the patterns it detects.
+    \item Compute the expected number of transmissions of a packet when errors are detected and the packet is sent again.
+    \item Explain why simple tricks are not enough and what structure the next chapters add.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Where Do the Extra Bits Go?}
+\label{sec:rd-motivation}
+
+\paragraph{The problem it solves.} Chapter~\ref{ch:noisy-channel-coding-theorem} proved that good codes exist but did not build one. The repetition code of Chapter~\ref{ch:why-information-theory-is-needed} is a poor way to spend extra bits: nine copies of one bit give an error probability of $8.9\times10^{-4}$ at a rate of $0.111$. This chapter starts from the other end. We add a \emph{few} extra bits, spend them cleverly, and see what they buy.
+
+\paragraph{Terms.} A \emph{block code} takes $k$ message bits and produces a block of $n>k$ bits, the \emph{codeword}. The $n-k$ extra bits are the \emph{redundancy} (or parity bits). The \emph{rate} is $R=k/n$. The \emph{overhead} is $(n-k)/k$, the extra bits per message bit. \emph{Error detection} means the receiver can tell that something is wrong. \emph{Error correction} means it can also say what the right word was. A code with parameters $n$ and $k$ is called an $(n,k)$ code.
+
+\section{The Single Parity Bit}
+\label{sec:rd-parity}
+
+\paragraph{The code.} Take $7$ message bits and append one bit chosen so that the total number of ones in the $8$-bit word is even (\emph{even parity}). For example the message $1011001$ has four ones, so the parity bit is $0$ and the codeword is $10110010$. The receiver counts the ones: an odd count means at least one bit was flipped. The code is $(8,7)$, rate $7/8=0.875$, overhead $14.3\%$.
+
+\paragraph{What it detects, derived.} A single flip changes the count of ones by one, so the parity becomes odd: detected. Two flips change the count by $-2$, $0$ or $+2$: the parity is still even and the error is \emph{not} detected. In general, an odd number of flips is always caught and an even number never. On a BSC with crossover probability $p$ the probability of exactly $k$ flips in $n$ bits is $\binom nk p^k(1-p)^{n-k}$, so the probability that an error escapes detection is
+\begin{equation}
+  P_{\mathrm{miss}}=\sum_{k=2,4,6,\dots}\binom nk p^k(1-p)^{n-k}.
+  \label{eq:rd-miss}
+\end{equation}
+\paragraph{Numerical example.} With $p=0.01$ and $n=8$: $P_{\mathrm{miss}}=28p^2q^6+70p^4q^4+28p^6q^2+p^8=0.002637$, where $q=1-p$. For comparison, the $7$ uncoded bits are wrong with probability $1-0.99^7=0.0679$. The lab simulation of $200\,000$ words gives a miss rate $0.002600$. So the parity bit makes the share of \emph{undetected} bad words about $26$ times smaller than the share of bad words without it.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\textwidth,height=6.2cm,xmode=log,ymode=log,xlabel={bit error probability $p$},ylabel={probability},xmin=8e-5,xmax=0.3,ymin=1e-7,ymax=1,grid=both,grid style={gray!25},legend style={font=\scriptsize,at={(0.03,0.97)},anchor=north west}]
+\addplot[thick,mark=*,red!70!black] coordinates {(0.0001,6.9979e-04) (0.0003,2.0981e-03) (0.001,6.9790e-03) (0.003,2.0812e-02) (0.01,6.7935e-02) (0.03,1.9202e-01) (0.1,5.2170e-01) (0.2,7.9028e-01)};
+\addplot[thick,mark=square*,blue!70!black] coordinates {(0.0001,2.7983e-07) (0.0003,2.5155e-06) (0.001,2.7832e-05) (0.003,2.4750e-04) (0.01,2.6368e-03) (0.03,2.1041e-02) (0.1,1.5342e-01) (0.2,3.4063e-01)};
+\legend{$7$ bits, no check: word wrong,$8$ bits with parity: error undetected}
+\end{axis}
+\end{tikzpicture}
+\caption{One parity bit. Without it every error reaches the user; with it, only an even number of flips escapes. At small $p$ the undetected probability falls like $p^2$ (a factor $100$ per factor $10$ of $p$), while the uncoded one falls like $p$.}
+\label{fig:rd-parity}
+\end{figure}
+
+\begin{sanitycheck}
+At small $p$ the escape probability should be close to the chance of exactly two flips, $\binom82p^2=28p^2$. For $p=0.001$ this gives $2.80\times10^{-5}$; the exact value in the figure is $2.78\times10^{-5}$. As $p\to\tfrac12$ half of all patterns have an even number of flips, so the miss probability tends to just under $\tfrac12$ (it is $\tfrac12-2^{-8}$, because the pattern with no flips is not an error). \emph{Both limits fit.}
+\end{sanitycheck}
+
+\begin{commonmistake}
+\textbf{Thinking a parity bit repairs errors.} It only raises a flag. If the word is flagged the receiver does not know \emph{which} of the $8$ bits is wrong: eight different single-flip patterns give the same alarm.
+\end{commonmistake}
+
+\section{Detection and Retransmission}
+\label{sec:rd-arq}
+
+\paragraph{The idea.} A system with a return path can simply ask for the packet again when the check fails. This is \emph{automatic repeat request} (ARQ). Chapter~38 develops it; here is the arithmetic. Suppose a packet of $L$ bits is flagged whenever any bit is wrong (an ideal detection code), and the bit error probability is $p$. A transmission is accepted with probability $(1-p)^L$, so the number of transmissions until success is geometric with mean
+\begin{equation}
+  \bar T=\frac1{(1-p)^L}.
+  \label{eq:rd-arq}
+\end{equation}
+For $L=1000$ and $p=10^{-3}$: $(1-p)^L=0.3677$ and $\bar T=2.72$ transmissions per packet (lab). For $L=500$ it is $1.65$. When $pL\approx1$, about every second packet is damaged; when $pL\gg1$ almost no packet gets through and detection alone is useless. That is where \emph{correction} earns its place.
+
+\section{Two-Dimensional Parity: a Code That Corrects}
+\label{sec:rd-2d}
+
+\paragraph{The problem it solves.} Can we correct with only parity bits? Yes, if we check each bit twice, in two different ways.
+
+\paragraph{The code.} Arrange $9$ message bits in a $3\times3$ grid. Add a parity bit to the end of each row, a parity bit under each column, and one corner bit (the parity of the parity bits), making a $4\times4$ grid of $16$ bits. It is a $(16,9)$ code with rate $9/16=0.5625$. For the message $110\;011\;100$ the grid is
+
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\texttt{1}&\texttt{1}&\texttt{0}&\texttt{0}\\
+\texttt{0}&\texttt{1}&\texttt{1}&\texttt{0}\\
+\texttt{1}&\texttt{0}&\texttt{0}&\texttt{1}\\
+\texttt{0}&\texttt{0}&\texttt{1}&\texttt{1}
+\end{tabular}
+\end{center}
+(each of the first three rows and columns has an even number of ones; so do the last row and column).
+
+\paragraph{Correction of one error.} Flip one bit. Exactly one row and exactly one column now have odd parity, and their crossing is the damaged bit. In \cref{fig:rd-grid} the bit at row $1$, column $2$ (counting from $0$) was flipped; row $1$ and column $2$ fail, so the bit at their crossing is inverted back (lab).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.9cm,y=0.9cm]
+\fill[gray!20] (-0.4,-0.4) rectangle (3.4,0.4);
+\fill[gray!20] (2.6,-0.4) rectangle (3.4,3.4);
+\foreach \r/\c/\v in {0/0/1,0/1/1,0/2/0,0/3/0, 1/0/0,1/1/1,1/2/0,1/3/0, 2/0/1,2/1/0,2/2/0,2/3/1, 3/0/0,3/1/0,3/2/1,3/3/1}{
+  \pgfmathtruncatemacro{\yy}{3-\r}
+  \node[draw,minimum size=0.8cm] at (\c,\yy) {\v};
+}
+\fill[red!25,opacity=0.7] (-0.4,1.6) rectangle (3.4,2.4);
+\fill[red!25,opacity=0.7] (1.6,-0.4) rectangle (2.4,3.4);
+\node[draw,minimum size=0.8cm,fill=red!35,ultra thick] at (2,2) {0};
+\node[font=\scriptsize,anchor=west] at (3.7,2) {row 1 fails};
+\node[font=\scriptsize,anchor=north] at (2,-0.5) {column 2 fails};
+\node[font=\scriptsize,anchor=west,align=left] at (5.4,0.7) {received bit $0$ at the crossing\\was sent as $1$: invert it.};
+\end{tikzpicture}
+\caption{A $4\times4$ parity grid after one error. Shaded grey cells are parity bits. The failing row and the failing column cross at the damaged bit.}
+\label{fig:rd-grid}
+\end{figure}
+
+\paragraph{How many errors does it catch?} The lab enumerates every pattern of $k$ errors in the $16$ bits:
+
+\begin{center}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+errors $k$ & patterns $\binom{16}k$ & detected & fraction \\
+\midrule
+$1$ & $16$ & $16$ & $100\%$ \\
+$2$ & $120$ & $120$ & $100\%$ \\
+$3$ & $560$ & $560$ & $100\%$ \\
+$4$ & $1820$ & $1784$ & $98.0\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The $36$ missed patterns of four errors are rectangles: the four corners of a rectangle spanned by two rows and two columns. Every row and column through them contains an even number of flips (two or none), so all parities still hold. There are $\binom42\binom42=36$ such rectangles. The same enumeration over the $512$ codewords gives a smallest non-zero weight of $4$.
+
+\begin{sanitycheck}
+Single errors are located uniquely (one failing row and one failing column). Two errors give either two failing rows and one or two failing columns, or the reverse, but never a single failing row and column, so the pattern is never mistaken for a single error: \emph{double errors are detected, not corrected}. The number of undetected four-error patterns, $36$, matches the count of rectangles. Both statements are consistent with a smallest non-zero weight of $4$.
+\end{sanitycheck}
+
+\begin{keyresult}
+\textbf{Parity-based codes.} A single parity bit detects every odd number of errors and no even number. A $3\times3$ parity grid is a $(16,9)$ code of rate $0.5625$ that corrects any single error and detects any two or three errors. It misses only some patterns of four or more.
+\end{keyresult}
+
+\section{What Simple Parity Cannot Do}
+\label{sec:rd-limits}
+
+\paragraph{The comparison.} Rate $9/16$ for a code that corrects one error in $16$ bits looks wasteful when compared with the capacity of a BSC. Take $p=0.01$, where $\ChanCap=1-\Hb(0.01)=0.9192$: the capacity allows a rate near $0.92$ with vanishing errors, while the grid code has rate $0.56$ and still lets through block errors whenever two bits are flipped in a bad pattern. Better codes keep the rate high by placing the parity checks so that \emph{every} bit is guarded by a different \emph{combination} of checks. The Hamming code of Chapter~20 corrects any single error in $7$ bits with only $3$ extra bits (rate $0.571$), and for $15$ bits uses $4$ (rate $0.733$).
+
+\paragraph{The questions that remain.} To go further we need to answer: how far apart must codewords be to correct $t$ errors (Chapters~15 and~16); how to describe a code compactly instead of by a table (Chapters~17 and~18); and how to decode without comparing the received word with every codeword (Chapter~19). The parity ideas of this chapter reappear as the rows of the parity-check matrix.
+
+\begin{intuition}
+Each parity check is a yes/no question about the received word: ``is the number of ones in this group even?'' Detection asks one question; correction needs enough questions that the pattern of answers names the damaged bit. With $r$ questions we can name at most $2^r-1$ different single-error positions, which is why $3$ checks can guard $7$ bits.
+\end{intuition}
+
+\begin{chemlens}
+A parity check resembles a mass balance in a plant: if the total in does not equal the total out, a leak exists, but a single balance does not say where. Several balances over overlapping parts of the plant can locate the leak, as the row and column checks locate the bit. Where the analogy fails: a mass balance holds only approximately because of measurement noise, whereas a parity check is exact and fails only through an actual flip.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Single parity bits are used wherever a cheap alarm suffices, for example in memory and bus protection. Stronger detection codes (cyclic redundancy checks, Chapter~21) protect network packets and storage blocks, and retransmission schemes built on them are the subject of Chapter~38. Memory systems that need correction use codes in the Hamming family (Chapter~20).
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:rd-lab}
+
+\lstinputlisting[caption={Repetition, single parity, two-dimensional parity and retransmission.},label={lst:rd-lab}]{code/ch14_redundancy.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+repetition code on BSC(0.1)
+  n = 1  rate = 1.0000  Pe = 0.100000
+  n = 3  rate = 0.3333  Pe = 0.028000
+  n = 5  rate = 0.2000  Pe = 0.008560
+  n = 7  rate = 0.1429  Pe = 0.002728
+  n = 9  rate = 0.1111  Pe = 0.000891
+single parity check, 7 data bits + 1 parity bit, p = 0.01
+  P(word has an error, uncoded 7 bits) = 0.067935
+  P(error NOT detected, 8-bit word)    = 0.002637
+  simulated: detected 0.074060, missed 0.002600
+2D parity of data 110 011 100:
+  1 1 0 0
+  0 1 1 0
+  1 0 0 1
+  0 0 1 1
+  flip bit (row 1, col 2): failing rows [1], failing columns [2] -> corrected
+  codewords: 512, rate = 9/16 = 0.5625, minimum weight (= d_min) = 4
+  1 errors: 16 of 16 patterns detected
+  2 errors: 120 of 120 patterns detected
+  3 errors: 560 of 560 patterns detected
+  4 errors: 1784 of 1820 patterns detected
+packet of 1000 bits, bit error probability 0.001: P(no error) = 0.3677
+  expected transmissions per packet with perfect error detection = 2.720
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item An $(n,k)$ block code adds $n-k$ redundant bits; rate $R=k/n$.
+    \item A parity bit detects any odd number of errors and misses every even number; $P_{\mathrm{miss}}\approx\binom n2p^2$ at small $p$.
+    \item With retransmission, the mean number of transmissions of an $L$-bit packet is $(1-p)^{-L}$.
+    \item A $3\times3$ parity grid is a $(16,9)$ code that corrects one error, detects two and three, and misses $36$ of the $1820$ four-error patterns.
+    \item Correction needs overlapping checks whose answers name the damaged bit; the rest of Part~IV develops this systematically.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Find the rate and overhead of the $(8,7)$ parity code.
+
+\exercise[Warm-up] Append an even-parity bit to $1011001$. Is the received word $10110110$ accepted?
+
+\exercise[Calculation] Evaluate $P_{\mathrm{miss}}$ of \cref{eq:rd-miss} for $n=8$ and $p=0.1$, using $P_{\mathrm{miss}}=\tfrac12\bigl[1+(1-2p)^n\bigr]-(1-p)^n$.
+
+\exercise[Calculation] In a $4\times4$ received grid the rows $0,1,2,3$ have parities even, even, odd, even and the columns even, odd, even, even. Which bit is wrong?
+
+\exercise[Calculation] Find the rate of an $r\times c$ parity grid with $r=c=8$.
+
+\exercise[Calculation] Find $\bar T$ from \cref{eq:rd-arq} for $L=500$ and $p=10^{-3}$.
+
+\exercise[Calculation] A repetition code with $n=5$ is used at $p=0.05$. Find the error probability and the rate.
+
+\exercise[Concept] Explain why one parity bit cannot correct a single error.
+
+\exercise[Concept] Explain why four errors at the corners of a rectangle escape the grid code.
+
+\exercise[Lab] From the lab, what fraction of the $1820$ four-error patterns is missed?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{14.1:} $R=7/8=0.875$; overhead $1/7=14.3\%$.
+
+\textbf{14.2:} $1011001$ has four ones, so the parity bit is $0$. The received word $10110110$ has five ones (odd): rejected.
+
+\textbf{14.3:} $0.8^8=0.16777$; $\tfrac12(1+0.16777)=0.58389$; $0.9^8=0.43047$. $P_{\mathrm{miss}}=0.58389-0.43047=0.1534$.
+
+\textbf{14.4:} The failing row is row $2$ and the failing column is column $1$: the bit at row $2$, column $1$ is wrong.
+
+\textbf{14.5:} $R=64/81=0.790$.
+
+\textbf{14.6:} $(0.999)^{500}=0.6064$, so $\bar T=1.649$.
+
+\textbf{14.7:} $\Pe=10p^3q^2+5p^4q+p^5=0.001128+0.0000297+0.0000003=0.001158$ (with $q=0.95$); rate $0.2$.
+
+\textbf{14.8:} The same alarm (odd parity) is raised whichever of the $n$ bits is flipped, so the receiver cannot tell which to invert.
+
+\textbf{14.9:} Each row and each column through a corner contains exactly two flipped bits, an even number, so every row and column parity is unchanged.
+
+\textbf{14.10:} $36/1820=0.0198$, about $2.0\%$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Parity checks and product codes are treated in \citet{proakis2007}; Hamming's own account of how he arrived at correcting codes from parity ideas is \citet{hamming1950}. Chapter~15 introduces the distance that explains why some codes correct more than others.

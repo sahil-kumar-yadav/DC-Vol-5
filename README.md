@@ -4,7 +4,7 @@
 One LaTeX/Overleaf project holding Volume 5 (40 chapters in seven parts). It assumes no
 engineering mathematics; every idea comes with a small numerical example and a diagram.
 
-**Status:** Volume 5: Chapters 1-13 drafted (of 40); Batches 1-2 complete. See [`docs/Outline.md`](docs/Outline.md).
+**Status:** Volume 5: Chapters 1-20 drafted (of 40); Batches 1-3 complete. See [`docs/Outline.md`](docs/Outline.md).
 
 ## Build
 

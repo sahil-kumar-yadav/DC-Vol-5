@@ -1,0 +1,226 @@
+\chapter{Linear Block Codes}
+\label{ch:linear-block-codes}
+
+\begin{prerequisites}
+Chapter~\ref{ch:hamming-distance} (Hamming distance and weight, $\dH(\mathbf x,\mathbf y)=\wH(\mathbf x\oplus\mathbf y)$), Chapter~\ref{ch:minimum-distance-and-error-correction-capability} ($\dmin$ and what it guarantees). No linear algebra is assumed; what is needed is built here, over the two-element field only.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Do arithmetic on bits and bit vectors modulo $2$.
+    \item Define a linear code, test whether a given set is linear, and explain why it has $2^k$ codewords.
+    \item Prove that for a linear code $\dmin$ equals the smallest non-zero codeword weight.
+    \item Compute the probability that an error goes undetected from the weight distribution.
+    \item Encode in systematic form.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Codes You Can Describe in a Few Lines}
+\label{sec:lc-motivation}
+
+\paragraph{The problem it solves.} A general code with $M=2^k$ codewords of length $n$ is a table of $M\times n$ bits. For the $(15,11)$ code that is $2048\times15=30\,720$ bits, and decoding by comparing the received word with every row means $2048$ comparisons. For $(23,12)$ the table is $94\,208$ bits. A code with algebraic structure can be described by a handful of rows, encoded by adding rows, and checked with a few parity equations (lab).
+
+\paragraph{Terms.} A \emph{field} is a set of numbers in which we can add, subtract, multiply and divide (except by zero) by the usual rules. The simplest one has two elements, $0$ and $1$, and is written $\Ftwo$ (or $\mathrm{GF}(2)$, for Galois field). Its rules: addition is $0+0=0$, $0+1=1$, $1+1=0$ (the exclusive OR), and multiplication is $0\cdot0=0$, $0\cdot1=0$, $1\cdot1=1$ (the AND). Subtraction equals addition, since $1+1=0$ means $-1=1$. A \emph{vector} here is a string of $n$ bits, added position by position: $1011+0110=1101$ (lab).
+
+\section{Linear Codes}
+\label{sec:lc-def}
+
+\begin{definition}[Linear code]
+A binary code $\mathcal C$ of length $n$ is \emph{linear} if the sum of any two codewords is a codeword: $\mathbf c,\mathbf c'\in\mathcal C\Rightarrow\mathbf c\oplus\mathbf c'\in\mathcal C$.
+\end{definition}
+
+\paragraph{Immediate consequences.} (i) The all-zero word is a codeword, because $\mathbf c\oplus\mathbf c=\mathbf 0$. (ii) Multiplying a codeword by a scalar $0$ or $1$ gives $\mathbf 0$ or itself: nothing new. So a linear code is a \emph{subspace} of the space of all $n$-bit words.
+
+\paragraph{Test.} The set $\{000,011,101,110\}$ (all words of even weight, length $3$) is linear: $011\oplus101=110$ is in it, and so are the other sums. The set $\{000,011,101,111\}$ is not: $011\oplus101=110$ is missing (lab). In \cref{fig:lc-cube} the linear set forms a ``plane'' of the cube.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1.5cm,y=1.5cm,v/.style={circle,draw,inner sep=2pt,fill=white,font=\scriptsize}]
+\coordinate (000) at (0,0); \coordinate (100) at (2,0); \coordinate (010) at (0,2); \coordinate (110) at (2,2);
+\coordinate (001) at (1,0.8); \coordinate (101) at (3,0.8); \coordinate (011) at (1,2.8); \coordinate (111) at (3,2.8);
+\foreach \a/\b in {000/100,000/010,000/001,100/110,100/101,010/110,010/011,110/111,001/101,001/011,101/111,011/111}{\draw[gray!70] (\a) -- (\b);}
+\foreach \v in {100,010,001,111}{\node[v] at (\v) {\v};}
+\foreach \v in {000,011,101,110}{\node[v,fill=green!35,thick] at (\v) {\v};}
+\draw[green!50!black,thick,dashed] (000) -- (110) -- (101) -- (011) -- cycle;
+\end{tikzpicture}
+\caption{The even-weight code of length $3$ (green) is a linear code with $4=2^2$ words. Any two of its non-zero words add to the third: $011\oplus101=110$. The dashed outline joins the four words; it is a plane through the origin $000$.}
+\label{fig:lc-cube}
+\end{figure}
+
+\paragraph{Why $2^k$ codewords, derived.} Choose codewords $\mathbf g_1,\dots,\mathbf g_k$ such that none is a sum of the others (a \emph{basis}), and such that every codeword is a sum of some of them. Then every codeword has the form
+\begin{equation}
+  \mathbf c=m_1\mathbf g_1\oplus m_2\mathbf g_2\oplus\cdots\oplus m_k\mathbf g_k,\qquad m_i\in\{0,1\}.
+  \label{eq:lc-basis}
+\end{equation}
+Different choices of $(m_1,\dots,m_k)$ give different codewords (otherwise one $\mathbf g_i$ would be a sum of the others, against the choice). There are $2^k$ choices, hence $2^k$ codewords: the number of codewords of a linear code is a power of $2$, and $k$ is called its \emph{dimension}. The message $\mathbf m=(m_1,\dots,m_k)$ is encoded by \cref{eq:lc-basis}. This is the whole encoder: add up the rows chosen by the message.
+
+\begin{workedexample}[A $(6,3)$ code from three rows]
+Take $\mathbf g_1=100110$, $\mathbf g_2=010011$, $\mathbf g_3=001101$. The lab lists all eight codewords:
+
+\begin{center}
+\begin{tabular}{@{}ccc|ccc@{}}
+message & codeword & weight & message & codeword & weight \\
+\midrule
+$000$ & $000000$ & $0$ & $100$ & $100110$ & $3$ \\
+$001$ & $001101$ & $3$ & $101$ & $101011$ & $4$ \\
+$010$ & $010011$ & $3$ & $110$ & $110101$ & $4$ \\
+$011$ & $011110$ & $4$ & $111$ & $111000$ & $3$ \\
+\end{tabular}
+\end{center}
+For example $\mathbf m=101$: $\mathbf g_1\oplus\mathbf g_3=100110\oplus001101=101011$. The code is closed under addition: all $64$ sums of pairs are in the table (lab). Rate $3/6=\tfrac12$.
+\end{workedexample}
+
+\begin{sanitycheck}
+Count: $2^3=8$ codewords, all different, as predicted. Closure: $011110\oplus110101=101011$, which is the codeword for $101$ (the messages add the same way: $011\oplus110=101$). \emph{Encoding respects addition: $\mathbf m\mapsto\mathbf c$ is a linear map.}
+\end{sanitycheck}
+
+\section{The Minimum Distance Is the Smallest Weight}
+\label{sec:lc-dmin}
+
+\paragraph{The result.} For a linear code
+\begin{equation}
+  \dmin=\min_{\mathbf c\ne\mathbf 0}\wH(\mathbf c).
+  \label{eq:lc-dmin}
+\end{equation}
+
+\paragraph{Proof.} For two different codewords $\mathbf c,\mathbf c'$, $\dH(\mathbf c,\mathbf c')=\wH(\mathbf c\oplus\mathbf c')$ by \cref{eq:hd-link}. By linearity $\mathbf c\oplus\mathbf c'$ is a non-zero codeword. So every distance between codewords is the weight of some non-zero codeword. Conversely, every non-zero codeword $\mathbf c$ has weight $\wH(\mathbf c)=\dH(\mathbf c,\mathbf 0)$, a distance between two codewords (since $\mathbf0$ is one). So the set of pairwise distances equals the set of non-zero weights, and so do their minima. \qed
+
+\paragraph{Why it matters.} Finding $\dmin$ by pairs needs $\binom M2$ distances: for $M=2^{11}$ that is $2.1$ million. By weights it needs $M-1=2047$. For the $(6,3)$ code the lab finds $\dmin=3$ from all $28$ pairs and from the weights $3,3,3,3,4,4,4$, the same answer. The \emph{weight distribution} (the numbers $A_w$ of codewords of weight $w$) is $A_0=1$, $A_3=4$, $A_4=3$.
+
+\paragraph{A non-linear set misleads.} For $\{000,011,101,111\}$ the smallest non-zero weight is $2$ (for $011$) but the smallest distance is $1$ (between $101$ and $111$): without linearity \cref{eq:lc-dmin} fails (lab).
+
+\begin{keyresult}
+\textbf{Linear codes.} A linear $(n,k)$ code has $2^k$ codewords, is described by $k$ rows, is encoded by adding rows, and has $\dmin$ equal to the smallest non-zero codeword weight.
+\end{keyresult}
+
+\section{Detection from the Weight Distribution}
+\label{sec:lc-detect}
+
+\paragraph{When does an error go unnoticed?} The receiver detects an error if the received word $\mathbf r=\mathbf c\oplus\mathbf e$ is not a codeword. It is a codeword exactly when $\mathbf e=\mathbf r\oplus\mathbf c$ is a codeword (linearity). So an error pattern is undetected if and only if it is itself a non-zero codeword. It does not matter which codeword was sent. On a BSC the pattern $\mathbf e$ of weight $w$ has probability $p^w(1-p)^{n-w}$, so
+\begin{equation}
+  P_{\mathrm{undetected}}=\sum_{w=\dmin}^{n}A_w\,p^{w}(1-p)^{n-w}.
+  \label{eq:lc-undet}
+\end{equation}
+
+\paragraph{Numbers.} $(6,3)$ code, $A_3=4$, $A_4=3$, $p=0.01$: $4p^3q^3+3p^4q^2=3.881\times10^{-6}+2.9\times10^{-8}=3.91\times10^{-6}$ with $q=0.99$. In the lab, $7$ of the $63$ non-zero patterns of the $(6,3)$ code go undetected (Chapter~19 shows the output). Compare the single parity bit of Chapter~14, with $P_{\mathrm{miss}}=2.6\times10^{-3}$ at $p=0.01$ for $n=8$: a code with larger $\dmin$ misses far less often.
+
+\begin{sanitycheck}
+Check the weights: the sum of $A_w$ over $w\ge1$ is $4+3=7=2^3-1$, the number of non-zero codewords. At $p=\tfrac12$ every pattern has probability $2^{-6}$, and \cref{eq:lc-undet} gives $7/64=0.109$: about one pattern in nine is a codeword, as it should be. \emph{Both counts match.}
+\end{sanitycheck}
+
+\section{Systematic Form}
+\label{sec:lc-systematic}
+
+\paragraph{Definition.} A code is \emph{systematic} if each codeword contains its message unchanged in $k$ fixed positions, usually the first $k$, followed by $n-k$ parity bits. The $(6,3)$ code above is systematic: the codeword for $101$ is $101\,011$, whose first three bits are the message (lab). The parity bits are sums of message bits: $c_4=m_1\oplus m_3$, $c_5=m_1\oplus m_2$, $c_6=m_2\oplus m_3$.
+
+\paragraph{Advantages.} Reading the message from a codeword needs no decoding table once the errors are removed; the part of the codeword that is the message is simply cut out. Every linear code can be put in systematic form by renaming the positions of its bits (a fact quoted without proof; Chapter~18 shows how with matrices).
+
+\begin{commonmistake}
+\textbf{Assuming that a code which is closed under only some sums is linear.} Linear means \emph{every} pair of codewords adds to a codeword. Checking a few pairs (as with $011\oplus101\ne$ anything in the set $\{000,011,101,111\}$ above) is enough to show non-linearity but never enough to prove linearity; one needs either all pairs or a description by a basis, as in \cref{eq:lc-basis}.
+\end{commonmistake}
+
+\begin{intuition}
+A linear code is the set of all ``mixtures'' of a few ingredients (the rows $\mathbf g_i$), where each ingredient is used or not used. Mixing two mixtures gives a mixture. That closure is what lets a handful of rows stand for $2^k$ words.
+\end{intuition}
+
+\begin{chemlens}
+A linear code is like the set of all colours you can make from a few pigments by adding each in full or not at all: any two mixtures combined give another mixture in the set. Where the analogy fails: mixing the same pigment twice makes it stronger in paint, but $\mathbf g\oplus\mathbf g=\mathbf0$ cancels it in a binary code.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Practically all codes in standards are linear (block codes, convolutional codes viewed as linear in a sense, LDPC and polar codes), because linearity makes encoders and decoders small. Non-linear codes exist and are studied, but have no widespread use here.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:lc-lab}
+
+\lstinputlisting[caption={GF(2) arithmetic, a $(6,3)$ linear code, a non-linear set and the cost of describing a code.},label={lst:lc-lab}]{code/ch17_linear_codes.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+GF(2): addition is XOR, multiplication is AND
+  0+0=0  0x0=0  0+1=1  0x1=0
+  1+0=1  1x0=0  1+1=0  1x1=1
+  vector example: 1011 + 0110 = 1101
+message -> codeword (6,3) code
+  000 -> 000000   weight 0
+  001 -> 001101   weight 3
+  010 -> 010011   weight 3
+  011 -> 011110   weight 4
+  100 -> 100110   weight 3
+  101 -> 101011   weight 4
+  110 -> 110101   weight 4
+  111 -> 111000   weight 3
+closed under addition: True; contains the all-zero word: True
+d_min from all 28 pairs = 3; smallest non-zero weight = 3
+weight distribution: {0: 1, 3: 4, 4: 3}
+set {000,011,101,111} is not linear: 011 + 101 = 110 is not in it
+  its minimum weight is 2 but its minimum distance is 1
+bits needed to store the code
+  (n,k) = (6,3): table of all words 48 bit, generator matrix 18 bit
+  (n,k) = (7,4): table of all words 112 bit, generator matrix 28 bit
+  (n,k) = (15,11): table of all words 30720 bit, generator matrix 165 bit
+  (n,k) = (23,12): table of all words 94208 bit, generator matrix 276 bit
+systematic encoding of message 101: codeword 101011, message appears in the first 3 positions: True
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Arithmetic is modulo $2$: addition is XOR, multiplication is AND, subtraction equals addition.
+    \item A code is linear if the sum of two codewords is a codeword; it then has $2^k$ words, spanned by $k$ rows.
+    \item $\dmin$ equals the smallest non-zero weight; the weight distribution $A_w$ gives $P_{\mathrm{undetected}}=\sum A_wp^w(1-p)^{n-w}$.
+    \item An error pattern is undetected iff it is itself a codeword.
+    \item Systematic form: message first, then parity bits.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Is $\{000,101,011,110\}$ a linear code? What are $k$ and $\dmin$?
+
+\exercise[Warm-up] Is $\{0000,1100,0011,1110\}$ linear? Give a reason.
+
+\exercise[Calculation] How many codewords has a linear code with $k=5$? with $(n,k)=(15,11)$?
+
+\exercise[Calculation] Using the table of the $(6,3)$ code, add the codewords for messages $100$ and $010$ and check that the sum is the codeword for $110$.
+
+\exercise[Calculation] Find $\dmin$ of the $(6,3)$ code from the weights, and the number of pairs one would have to compare otherwise.
+
+\exercise[Calculation] Compute $P_{\mathrm{undetected}}$ for the $(6,3)$ code at $p=0.01$.
+
+\exercise[Calculation] Encode the message $101$ with the generator rows $100110$, $010011$, $001101$.
+
+\exercise[Concept] Why does every linear code contain the all-zero word?
+
+\exercise[Concept] Why does the proof of \cref{eq:lc-dmin} fail for a non-linear code?
+
+\exercise[Lab] How many bits does the lab say are needed to store the $(23,12)$ code as a table and as a generator matrix?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{17.1:} Yes: $101\oplus011=110$, $101\oplus110=011$, $011\oplus110=101$, all in the set. $4=2^2$ words so $k=2$; smallest non-zero weight is $2$, so $\dmin=2$.
+
+\textbf{17.2:} No: $1100\oplus0011=1111$ is not in the set.
+
+\textbf{17.3:} $2^5=32$; $2^{11}=2048$.
+
+\textbf{17.4:} $100110\oplus010011=110101$, the codeword for $110$.
+
+\textbf{17.5:} Smallest non-zero weight is $3$, so $\dmin=3$. Comparing pairs: $\binom82=28$.
+
+\textbf{17.6:} $4p^3q^3+3p^4q^2=3.88\times10^{-6}+2.9\times10^{-8}=3.91\times10^{-6}$.
+
+\textbf{17.7:} $100110\oplus001101=101011$.
+
+\textbf{17.8:} Take any codeword $\mathbf c$; then $\mathbf c\oplus\mathbf c=\mathbf0$ must be in the code by linearity.
+
+\textbf{17.9:} The step ``$\mathbf c\oplus\mathbf c'$ is a codeword'' needs linearity. Without it, a distance between two codewords need not equal any codeword's weight (the set $\{000,011,101,111\}$ has minimum distance $1$ but minimum weight $2$).
+
+\textbf{17.10:} $2^{12}\cdot23=94\,208$ bit as a table and $12\cdot23=276$ bit as a generator matrix.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+A gentle account of linear codes over $\Ftwo$ is in \citet{mackay2003}; a fuller treatment with the algebra of subspaces is in \citet{proakis2007}. Chapter~18 puts the rows into a matrix and finds the matrix that tests whether a word is a codeword.
