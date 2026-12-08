@@ -1,0 +1,239 @@
+\chapter{Belief Propagation and Message Passing}
+\label{ch:belief-propagation-and-message-passing}
+
+\begin{prerequisites}
+Chapter~\ref{ch:ldpc-codes} (Tanner graph), Chapter~\ref{ch:channel-models} (LLRs, $L=\ln P(0)/P(1)$), and Chapter~\ref{ch:bcjr-algorithm} (soft outputs).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Explain what a message on an edge of the Tanner graph means.
+    \item Derive the variable-node rule and the check-node (tanh) rule.
+    \item Run belief propagation on a small code and read the iteration table.
+    \item Say why each message leaves out what it was told by its recipient.
+    \item Compare belief propagation with bit flipping and say when loops spoil the method.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Using the Real Values}
+\label{sec:bp-motivation}
+
+\paragraph{The problem it solves.} Bit flipping (Chapter~\ref{ch:ldpc-codes}) throws away the reliability of the received values. Belief propagation (BP), also called the sum--product algorithm, keeps it: each node sends its neighbours a log-likelihood ratio (LLR), and the nodes update their beliefs round after round.
+
+\paragraph{Terms.} A \emph{message} is an LLR sent along an edge. The \emph{variable-to-check} message $m_{v\to c}$ is what variable $v$ believes about itself, based on everything except what $c$ said. The \emph{check-to-variable} message $m_{c\to v}$ is what check $c$ concludes about $v$ from the other bits in $c$. Positive means bit $0$.
+
+\section{The Two Rules}
+\label{sec:bp-rules}
+
+\paragraph{Variable node.} Independent pieces of evidence about one bit add in the LLR domain (Bayes' rule with equal priors: multiply likelihood ratios, add their logarithms). Variable $v$ has the channel value $L^{ch}_v$ and messages from its other checks, so
+\begin{equation}
+  m_{v\to c}=L^{ch}_v+\sum_{c'\ne c}m_{c'\to v}.
+  \label{eq:bp-var}
+\end{equation}
+Example: $L^{ch}=0.8$, other messages $+1.2$ and $-0.5$ give $0.8+1.2-0.5=1.5$ (lab).
+
+\paragraph{Check node: derivation.} For a bit $x$ with $P(x=0)=P_0$ and $P(x=1)=P_1$, $L=\ln(P_0/P_1)$. Then
+\[
+  P_0-P_1=\frac{e^{L}-1}{e^{L}+1}=\tanh\frac{L}{2},
+\]
+because $P_0=e^{L}/(1+e^{L})$ and $P_1=1/(1+e^{L})$. The quantity $P_0-P_1$ is the average of $(-1)^x$. For independent bits, the average of a product is the product of averages, and $(-1)^{x_1\oplus x_2\oplus\cdots}=\prod(-1)^{x_i}$. So for the XOR of independent bits
+\[
+  P_0-P_1=\prod_i\tanh\frac{L_i}{2}.
+\]
+A check says that the XOR of all its bits is $0$, i.e.\ $x_v=\bigoplus_{v'\ne v}x_{v'}$, so the check's opinion about $x_v$ has $P_0-P_1=\prod_{v'\ne v}\tanh(m_{v'\to c}/2)$. Turn it back into an LLR with $L=2\tanh^{-1}(P_0-P_1)$:
+\begin{equation}
+  m_{c\to v}=2\tanh^{-1}\!\Bigl(\prod_{v'\ne v}\tanh\frac{m_{v'\to c}}{2}\Bigr).
+  \label{eq:bp-chk}
+\end{equation}
+
+\paragraph{Numerical example.} Inputs $+2.0,-1.0,+1.5$: $\tanh(1)=0.7616$, $\tanh(-0.5)=-0.4621$, $\tanh(0.75)=0.6351$. Product $=-0.2235$; $2\tanh^{-1}(-0.2235)=-0.4548$. The sign is the product of the signs (one negative input gives a negative output), and the size ($0.45$) is smaller than the weakest input ($1.0$).
+
+\paragraph{Properties.} The output sign is the product of input signs. The output size is never larger than the smallest input size. If one input is very unreliable, the whole message is: inputs $0.1,5,5$ give $0.099$; but three strong inputs $5,5,5$ give $3.90$, less than $5$. A check is only as informative as its weakest member.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[var/.style={circle,draw,minimum size=6mm,inner sep=0pt,font=\small},chk/.style={rectangle,draw,fill=gray!15,minimum size=6.5mm,inner sep=0pt,font=\small},>={Stealth}]
+\node[chk] (c) at (0,0) {$c$};
+\node[var] (v1) at (-2.4,-1.8) {$v_1$};
+\node[var] (v2) at (0,-1.8) {$v_2$};
+\node[var] (v3) at (2.4,-1.8) {$v_3$};
+\node[var] (vt) at (0,1.8) {$v$};
+\foreach \v in {v1,v2,v3}{\draw[->,blue!70!black] (\v) -- (c);}
+\draw[->,red!70!black] (c) -- node[right,font=\scriptsize] {$m_{c\to v}$} (vt);
+\node[font=\scriptsize,blue!70!black,left] at (-1.2,-0.9) {$m_{v_1\to c}$};
+\node[font=\scriptsize,blue!70!black,right] at (1.2,-0.9) {$m_{v_3\to c}$};
+\node[chk] (c2) at (6,0) {$c_2$};
+\node[chk] (c3) at (8.4,0) {$c_3$};
+\node[var] (w) at (7.2,-1.8) {$v$};
+\node[font=\small] (ch) at (7.2,-3.2) {$L^{ch}_v$};
+\draw[->] (ch) -- (w);
+\draw[->,red!70!black] (c2) -- (w);
+\draw[->,red!70!black] (c3) -- (w);
+\draw[->,blue!70!black] (w) -- node[above,font=\scriptsize,sloped] {$m_{v\to c_1}$} (7.2,0.9);
+\node[chk] (c1) at (7.2,1.8) {$c_1$};
+\end{tikzpicture}
+\caption{Left: a check node combines the messages of its other variables by~\eqref{eq:bp-chk}. Right: a variable node adds the channel value and the messages of its other checks by~\eqref{eq:bp-var}.}
+\label{fig:bp-nodes}
+\end{figure}
+
+\paragraph{Why the message leaves out the recipient's own contribution.} If $v$ received $m_{c\to v}$ and sent back a message containing it, $c$ would hear its own opinion returned as if it were new evidence. This is the same logic as extrinsic information in Chapter~\ref{ch:turbo-codes}.
+
+\section{The Algorithm}
+\label{sec:bp-algo}
+
+\begin{enumerate}
+    \item Initialise $m_{v\to c}=L^{ch}_v=2y_v/\sigma^2$.
+    \item Compute all $m_{c\to v}$ by~\eqref{eq:bp-chk}.
+    \item Compute the total $L_v=L^{ch}_v+\sum_{c}m_{c\to v}$ and decide bit $0$ if $L_v>0$; if the decisions satisfy all checks, stop.
+    \item Compute all $m_{v\to c}$ by~\eqref{eq:bp-var} and return to step 2.
+\end{enumerate}
+
+\section{An Example on the \texorpdfstring{$K_5$}{K5} Code}
+\label{sec:bp-example}
+
+All-zero codeword sent over AWGN with $\sigma=1.0$. The received values are
+\[
+  y=(+2.52,\,+1.77,\,+2.02,\,+0.82,\,+2.00,\,+0.64,\,-0.62,\,-0.55,\,+1.08,\,+1.27).
+\]
+Hard decisions give $0000001100$: bits $6$ and $7$ are wrong, two errors; bit flipping would fail on these (it fails on all pairs of errors, Chapter~\ref{ch:ldpc-codes}). The lab's iterations (total LLRs, positive means $0$):
+\begin{center}
+\small
+\begin{tabular}{lrrrrrrrrrrc}
+\toprule
+ & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & errors\\\midrule
+iteration 1 & $+5.9$ & $+4.3$ & $+5.0$ & $+3.8$ & $+2.6$ & $-0.8$ & $+0.9$ & $+1.7$ & $+0.5$ & $+1.4$ & $1$\\
+iteration 2 & $+5.7$ & $+4.3$ & $+4.8$ & $+3.9$ & $+3.9$ & $+1.6$ & $-0.0$ & $+0.3$ & $+2.0$ & $+2.6$ & $1$\\
+iteration 3 & $+6.2$ & $+4.3$ & $+5.6$ & $+4.0$ & $+2.9$ & $+1.1$ & $+2.0$ & $+1.6$ & $+0.5$ & $+2.0$ & $0$\\\bottomrule
+\end{tabular}
+\end{center}
+After the first iteration the two wrong values on bits $6,7$ have turned positive (they were $-0.62,-0.55$ and are now $+0.9,+1.7$), but bit $5$, whose channel value was a weak $+0.64$, has been pulled to $-0.8$. In iteration $2$ the unreliable bits settle down; in iteration $3$ every bit is positive and all checks are satisfied. Note how the bits that were received with high reliability (bits $0$ to $3$) stay near $+4$ to $+6$ throughout while the doubtful ones swing.
+
+\section{BP Against Bit Flipping}
+\label{sec:bp-compare}
+
+The $n=96$ code of Chapter~\ref{ch:ldpc-codes} (rate $0.5208$), $300$ frames per point, AWGN, at most $50$ iterations:
+\begin{center}
+\small
+\begin{tabular}{ccccc}
+\toprule
+$E_b/N_0$ & BP frame errors & BP bit errors & mean BP iterations & bit-flip frame errors\\\midrule
+$1.0$ dB & $150$ & $1599$ & $28.3$ & $294$\\
+$2.0$ dB & $60$ & $581$ & $13.2$ & $277$\\
+$3.0$ dB & $4$ & $47$ & $3.9$ & $217$\\
+$4.0$ dB & $3$ & $23$ & $2.6$ & $141$\\\bottomrule
+\end{tabular}
+\end{center}
+At $3$ dB BP fails in $4$ frames out of $300$ and bit flipping (using only hard decisions) in $217$. The mean number of iterations drops from $28.3$ to $2.6$ as the channel improves, so the decoder works hard only when needed. The $3$ residual frame errors at $4$ dB may be related to the short cycles of this small random code ($32$ four-cycles); the lab does not test this.
+
+\paragraph{When BP is exact.} If the Tanner graph has no cycles (a tree), BP gives exactly the APP of each bit, as the BCJR algorithm does on a trellis. With cycles the messages are no longer independent, and BP is an approximation, usually good when cycles are long. Long codes with $w_c\ge3$ always have cycles, but the shortest ones can be kept long by design. That BP works so well anyway is, in practice, the central surprise of the subject; why it works and where the thresholds lie is quoted without proof here and treated by density evolution in a later volume.
+
+\paragraph{On an erasure channel.} If the channel only erases bits, the rules reduce to ``a check with exactly one unknown bit sets it to the XOR of the others''; this peeling decoder is the BP algorithm of that channel.
+
+\begin{keyresult}
+\textbf{Belief propagation.} Variable node: $m_{v\to c}=L^{ch}_v+\sum_{c'\neq c}m_{c'\to v}$. Check node: $m_{c\to v}=2\tanh^{-1}\prod_{v'\ne v}\tanh(m_{v'\to c}/2)$. Messages leave out what the recipient told the sender. Exact on trees; an excellent approximation on sparse graphs with long cycles.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Sending the total LLR back along every edge.} The message to check $c$ must exclude $m_{c\to v}$; otherwise $c$ hears its own words and the beliefs inflate. The effect is to make decisions look more certain after each iteration than the evidence justifies.
+\end{commonmistake}
+
+\begin{intuition}
+Each check is a witness who says ``the others in my group add up to an even number, so you must be\ldots''. The variable collects the witnesses and its own observation, ignoring each witness's own statement when replying to that witness. The group converges when no one's story contradicts another's.
+\end{intuition}
+
+\begin{chemlens}
+This is like relaxing a network of coupled equilibria by repeated local updates until the concentrations stop changing. Where the analogy fails: there is no thermodynamic reason that the iteration converges; with cycles it can oscillate or settle in a wrong state, and the number of iterations is a design parameter.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Standards that use LDPC codes (Chapter~40) specify the code and leave the decoder to the implementer; most hardware uses a min-sum approximation of~\eqref{eq:bp-chk}, which replaces $\tanh$ and $\tanh^{-1}$ by the sign and the smallest magnitude of the inputs, often with a scaling or offset correction.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:bp-lab}
+
+\lstinputlisting[caption={Belief propagation: the two node rules, the $K_5$ example, and BP against bit flipping on the $n=96$ code.},label={lst:bp-lab}]{code/ch32_belief_propagation.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+check-node rule: L_out = 2 atanh( prod tanh(L_i / 2) )
+  inputs [2.0, -1.0, 1.5]  tanh(L/2) = [0.7616, -0.4621, 0.6351]  product = -0.2235  output = -0.4548
+  a very unreliable input (L = 0.1) among reliable ones: 0.099   (the output is almost 0.1: the weakest link decides)
+  all inputs strongly positive: 3.9015
+variable-node rule: L_out = L_channel + sum of the other incoming check messages
+  L_ch = 0.8, others +1.2 and -0.5:  L_out = 1.5
+K5 code, all-zero codeword, sigma = 1.0
+  received y: +2.52 +1.77 +2.02 +0.82 +2.00 +0.64 -0.62 -0.55 +1.08 +1.27
+  channel hard decisions: 0000001100  errors: 2
+  iteration 1: LLRs   +5.9   +4.3   +5.0   +3.8   +2.6   -0.8   +0.9   +1.7   +0.5   +1.4   errors 1
+  iteration 2: LLRs   +5.7   +4.3   +4.8   +3.9   +3.9   +1.6   -0.0   +0.3   +2.0   +2.6   errors 1
+  iteration 3: LLRs   +6.2   +4.3   +5.6   +4.0   +2.9   +1.1   +2.0   +1.6   +0.5   +2.0   errors 0
+  decoded after 3 iteration(s): 0000000000
+AWGN, n = 96 (3,6) code of rate 0.5208, all-zero codeword, 300 frames, BP at most 50 iterations
+Eb/N0   BP frame errors   BP bit errors   mean BP iterations   bit-flip frame errors (on hard decisions)
+ 1.0 dB       150             1599              28.3                 294
+ 2.0 dB        60              581              13.2                 277
+ 3.0 dB         4               47               3.9                 217
+ 4.0 dB         3               23               2.6                 141
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Messages are LLRs on the edges; positive means bit $0$.
+    \item Variable node: add; check node: $2\tanh^{-1}\prod\tanh(\cdot/2)$.
+    \item A check's output has the sign-product of the inputs and a size below the weakest input.
+    \item Exclude the recipient's own message (extrinsic rule).
+    \item BP decodes what bit flipping cannot, and uses few iterations at high SNR.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] For a bit with $P(0)=0.8$, find $L$ and $\tanh(L/2)$, and check that the latter equals $P_0-P_1$.
+
+\exercise[Calculation] Check-node output for inputs $+1,+1$.
+
+\exercise[Calculation] Check-node output for inputs $+3,-2,+4$.
+
+\exercise[Calculation] Variable-node output for $L^{ch}=-0.5$ and incoming $+2.0,+0.7$.
+
+\exercise[Calculation] Check-node output for $+0.1,+5,+5$ and for $+5,+5,+5$.
+
+\exercise[Concept] Why does the check-node output never exceed the smallest input in size?
+
+\exercise[Concept] Why must the message to $c$ exclude the message from $c$?
+
+\exercise[Concept] Why does BP become inexact on graphs with cycles?
+
+\exercise[Lab] How many errors in the $K_5$ example are present in the channel hard decisions, and how many iterations does BP need?
+
+\exercise[Lab] At $3$ dB, compare the frame errors of BP and bit flipping, and the mean number of BP iterations.
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{32.1:} $L=\ln(0.8/0.2)=1.386$; $\tanh(0.693)=0.6$; $P_0-P_1=0.6$. \emph{Agrees.}
+
+\textbf{32.2:} $\tanh(0.5)=0.4621$; product $0.2135$; $2\tanh^{-1}(0.2135)=0.434$.
+
+\textbf{32.3:} The three $\tanh$ values are $0.9051$, $-0.7616$, $0.9640$. Their product is $-0.6646$, and $2\tanh^{-1}(-0.6646)=-1.602$.
+
+\textbf{32.4:} $-0.5+2.0+0.7=2.2$.
+
+\textbf{32.5:} $0.099$ and $3.90$.
+
+\textbf{32.6:} Each $\tanh$ has magnitude $<1$, so the product is no larger than the smallest factor, and $2\tanh^{-1}$ is increasing.
+
+\textbf{32.7:} Otherwise $c$ would receive its own information back as if it were independent, double counting it.
+
+\textbf{32.8:} A cycle returns a node's own message to it through other nodes, so the incoming messages are not independent, which the product and sum rules assume.
+
+\textbf{32.9:} $2$ errors (bits $6$ and $7$); $3$ iterations.
+
+\textbf{32.10:} BP $4$ frame errors against $217$ for bit flipping; mean $3.9$ BP iterations.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+\citet{mackay2003} gives a clear account of the sum--product algorithm on factor graphs; \citet{lincostello2004} covers LDPC decoding. Chapter~33 turns to a different family where decoding follows a fixed schedule rather than iterating.

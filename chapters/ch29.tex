@@ -1,0 +1,260 @@
+\chapter{BCJR Algorithm}
+\label{ch:bcjr-algorithm}
+
+\begin{prerequisites}
+Chapter~\ref{ch:viterbi-algorithm} (trellis search), Chapter~\ref{ch:channel-models} (log-likelihood ratios, $L=\ln P(0)/P(1)$), and conditional probability (Volume~2).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Say what the Viterbi algorithm does \emph{not} give you, and why later chapters need it.
+    \item Define the branch weight $\gamma_t$, the forward value $\alpha_t$ and the backward value $\beta_t$.
+    \item Derive the a posteriori probability of an input bit from $\alpha$, $\gamma$, $\beta$.
+    \item Compute a full forward--backward pass by hand on the $(7,5)$ trellis.
+    \item Distinguish the best \emph{bit} decision from the best \emph{sequence}.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Soft Output}
+\label{sec:bj-motivation}
+
+\paragraph{The problem it solves.} Viterbi answers ``which whole path is most likely?'' and returns bits only. It says nothing about \emph{how sure} it is of each bit. The codes of the next chapters pass opinions between decoders, so each decoder must produce, for every bit, a probability or a log-likelihood ratio. The algorithm of Bahl, Cocke, Jelinek and Raviv (BCJR) does this on the same trellis.
+
+\paragraph{Terms.} The \emph{a posteriori probability} (APP) of an input bit is $P(u_t=u\mid\mathbf r)$ given the whole received block $\mathbf r$. A \emph{soft-input soft-output} (SISO) decoder takes soft values in and gives soft values out.
+
+\section{The Three Quantities}
+\label{sec:bj-three}
+
+Let the trellis have states $s$ and stages $t=1,\dots,T$. A branch at stage $t$ goes from $s'$ to $s$, carries input $u_t$ and output pair $\mathbf v_t$, and the received pair is $\mathbf r_t$.
+
+\begin{definition}[Branch weight, forward and backward values]
+\begin{align*}
+\gamma_t(s',s)&=P(u_t)\,P(\mathbf r_t\mid\mathbf v_t)&&\text{(zero if no such branch)},\\
+\alpha_t(s)&=P(S_t=s,\ \mathbf r_1,\dots,\mathbf r_t)&&\text{(everything up to stage $t$)},\\
+\beta_{t}(s)&=P(\mathbf r_{t+1},\dots,\mathbf r_T\mid S_t=s)&&\text{(everything after stage $t$)}.
+\end{align*}
+\end{definition}
+
+\paragraph{Recursions.} The state before stage $t$ is some $s'$, so
+\begin{equation}
+  \alpha_t(s)=\sum_{s'}\alpha_{t-1}(s')\,\gamma_t(s',s),\qquad
+  \beta_{t-1}(s')=\sum_{s}\gamma_t(s',s)\,\beta_t(s).
+  \label{eq:bj-rec}
+\end{equation}
+The first sum is the Viterbi step with ``max'' replaced by ``add''. We start with $\alpha_0=(1,0,0,0)$ (encoder in state $a$) and end with $\beta_T=(1,0,0,0)$ (the tail returns to $a$).
+
+\paragraph{Derivation of the APP.} The probability of a branch $(s',s)$ at stage $t$ together with the whole received block splits into past, branch and future. The past and future depend on the branch only through the states $s'$ and $s$, so
+\[
+  P(S_{t-1}=s',S_t=s,\mathbf r)=\alpha_{t-1}(s')\,\gamma_t(s',s)\,\beta_t(s).
+\]
+The probability that the input was $u$ is the sum over all branches with input $u$, and
+\begin{equation}
+  P(u_t=u\mid\mathbf r)=\frac{\sum_{(s',s):\,u}\alpha_{t-1}(s')\gamma_t(s',s)\beta_t(s)}{\sum_{(s',s)}\alpha_{t-1}(s')\gamma_t(s',s)\beta_t(s)} .
+  \label{eq:bj-app}
+\end{equation}
+The denominator is $P(\mathbf r)$, the same for both values of $u$, so it just normalises. The soft output is $L_t=\ln P(u_t=0\mid\mathbf r)/P(u_t=1\mid\mathbf r)$, and the decision is the sign of $L_t$.
+
+\paragraph{Normalisation.} The raw $\alpha$ and $\beta$ become very small on long blocks. Dividing each row by its sum after every stage changes only a common factor, which cancels in~\eqref{eq:bj-app}. All numbers below are normalised.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[state/.style={circle,draw,minimum size=6mm,inner sep=0pt,font=\scriptsize}]
+\foreach \i/\n in {0/a,1/b,2/c,3/d}{
+  \node[state] (L\i) at (0,-1.1*\i) {$\n$};
+  \node[state] (R\i) at (5,-1.1*\i) {$\n$};
+}
+\foreach \i/\j in {0/0,0/1,1/2,1/3,2/0,2/1,3/2,3/3}{\draw[gray!60] (L\i) -- (R\j);}
+\draw[very thick,blue!70!black] (L1) -- node[above,sloped,font=\scriptsize] {$\gamma_t(s',s)$} (R3);
+\node[above=3mm of L0] {stage $t-1$};
+\node[above=3mm of R0] {stage $t$};
+\node[left=7mm of L1,font=\small,blue!70!black] {$\alpha_{t-1}(s')$};
+\node[right=7mm of R3,font=\small,blue!70!black] {$\beta_t(s)$};
+\draw[-{Stealth},blue!70!black] ([xshift=-6mm]L1.west) -- (L1.west);
+\draw[-{Stealth},blue!70!black] ([xshift=6mm]R3.east) -- (R3.east);
+\end{tikzpicture}
+\caption{One stage of the trellis. The weight of the highlighted branch is the product of what has been learned from the past ($\alpha$), from this stage ($\gamma$) and from the future ($\beta$); summing over branches with the same input gives the APP.}
+\label{fig:bj-stage}
+\end{figure}
+
+\begin{sanitycheck}
+Each row of $\alpha$ and each row of $\beta$ after normalisation sums to $1$; and for every $t$ the denominator of~\eqref{eq:bj-app} is the same number $P(\mathbf r)$ (up to the normalisation factors), so $P(u_t=0\mid\mathbf r)+P(u_t=1\mid\mathbf r)=1$ at every stage. The lab checks the first and the table below the second.
+\end{sanitycheck}
+
+\section{A Hand-Checkable Example}
+\label{sec:bj-example}
+
+Take the message $1011$ of the earlier chapters, sent as $11\,10\,00\,01\,01\,11$ and received as $11\,11\,00\,01\,00\,11$ on a BSC with $p=0.1$. A branch with $d$ differing bits has $P(\mathbf r_t\mid\mathbf v_t)=(0.9)^{2-d}(0.1)^d$, so $0.81,\ 0.09,\ 0.01$ for $d=0,1,2$. Inputs have prior $\tfrac12$ (it cancels).
+
+\paragraph{Stage 1, by hand.} From state $a$ (the only one with $\alpha_0>0$), the branch $a\to a$ outputs $00$ against received $11$ ($d=2$, weight $0.005$ with the prior) and $a\to b$ outputs $11$ ($d=0$, weight $0.405$). Dividing by the sum $0.41$: $\alpha_1=(0.0122,\,0.9878,\,0,\,0)$.
+
+\paragraph{Stage 2, by hand.} Received $11$ again. From $a$ ($0.0122$): $a\to a$ ($00$, $d=2$): $0.0122\times0.005=0.00006$; $a\to b$ ($11$, $d=0$): $0.0122\times0.405=0.00494$. From $b$ ($0.9878$): $b\to c$ ($10$, $d=1$): $0.9878\times0.045=0.04445$; $b\to d$ ($01$, $d=1$): $0.04445$. The sum is $0.0939$, so $\alpha_2=(0.0006,\,0.0526,\,0.4734,\,0.4734)$, as in the table.
+
+The lab gives the full tables (states $a,b,c,d$ in this order):
+\begin{center}
+\begin{tabular}{c|cccc|cccc}
+\toprule
+$t$ & $\alpha_t(a)$ & $\alpha_t(b)$ & $\alpha_t(c)$ & $\alpha_t(d)$ & $\beta_t(a)$ & $\beta_t(b)$ & $\beta_t(c)$ & $\beta_t(d)$\\\midrule
+$0$ & $1$ & $0$ & $0$ & $0$ & $0.6058$ & $0.1481$ & $0.0980$ & $0.1481$\\
+$1$ & $0.0122$ & $0.9878$ & $0$ & $0$ & $0.0447$ & $0.2982$ & $0.3589$ & $0.2982$\\
+$2$ & $0.0006$ & $0.0526$ & $0.4734$ & $0.4734$ & $0.1163$ & $0.0131$ & $0.8576$ & $0.0131$\\
+$3$ & $0.0109$ & $0.7933$ & $0.0979$ & $0.0979$ & $0.0979$ & $0.7933$ & $0.0979$ & $0.0109$\\
+$4$ & $0.0131$ & $0.0131$ & $0.1163$ & $0.8576$ & $0.0526$ & $0.4734$ & $0.0006$ & $0.4734$\\
+$5$ & $0.1302$ & $0$ & $0.8698$ & $0$ & $0.0122$ & $0$ & $0.9878$ & $0$\\
+$6$ & $1$ & $0$ & $0$ & $0$ & $1$ & $0$ & $0$ & $0$\\\bottomrule
+\end{tabular}
+\end{center}
+After combining as in~\eqref{eq:bj-app}, the four message bits have
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+bit & $u_1$ & $u_2$ & $u_3$ & $u_4$\\\midrule
+$P(u_t=1\mid\mathbf r)$ & $0.9982$ & $0.0166$ & $0.9834$ & $0.9982$\\
+$L_t=\ln P(0)/P(1)$ & $-6.293$ & $+4.080$ & $-4.080$ & $-6.293$\\
+decision & $1$ & $0$ & $1$ & $1$\\\bottomrule
+\end{tabular}
+\end{center}
+The decoded message $1011$ is correct. Compared with Viterbi, which only says $1011$, BCJR also says that bits $u_1,u_4$ are almost certain ($|L|=6.3$) while $u_2,u_3$ are less so ($|L|=4.1$). Those are the stages next to the channel errors (stage $2$ and stage $5$), and the lower confidence is exactly what a later decoder can use.
+
+\begin{sanitycheck}
+Take $u_2$: $L_2=+4.080$ means $P(u_2=0)/P(u_2=1)=e^{4.08}=59.1$, so $P(u_2=1)=1/60.1=0.0166$ \emph{(agrees)}. The row sums in the table are $1$ (for $t=3$: $0.0109+0.7933+0.0979+0.0979=1.0000$).
+\end{sanitycheck}
+
+\section{Best Bit Versus Best Sequence}
+\label{sec:bj-bit-seq}
+
+Viterbi finds the sequence with the smallest chance of being wrong \emph{as a whole}. BCJR chooses, for each bit separately, the value that is most probable; this minimises the number of wrong \emph{bits}, but the string of bit decisions might not be a valid codeword path. The difference is small. In the lab, $3000$ blocks of $20$ bits are sent over AWGN with the $(7,5)$ code:
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+$E_b/N_0$ & Viterbi BER & BCJR BER & blocks where the decisions differ\\\midrule
+$0$ dB & $0.07463$ & $0.07067$ & $512$\\
+$2$ dB & $0.01183$ & $0.01173$ & $51$\\
+$4$ dB & $0.00038$ & $0.00038$ & $0$\\\bottomrule
+\end{tabular}
+\end{center}
+BCJR is never worse in bit error rate, as it must be (it is the bit-wise optimum), and better only when the channel is noisy; at $4$ dB the two are the same. The real benefit of BCJR is the $L_t$, not the bit decisions.
+
+\paragraph{Cheaper variant.} Replacing sums by maxima in~\eqref{eq:bj-rec} (``max-log'') uses only additions and comparisons of log-values, like Viterbi, and loses a small amount of accuracy. Chapter~30 uses the exact form.
+
+\begin{keyresult}
+\textbf{BCJR.} With $\gamma_t=P(u_t)P(\mathbf r_t\mid\mathbf v_t)$,
+\[
+  \alpha_t(s)=\sum_{s'}\alpha_{t-1}(s')\gamma_t(s',s),\qquad
+  \beta_{t-1}(s')=\sum_s\gamma_t(s',s)\beta_t(s),
+\]
+and $P(u_t=u\mid\mathbf r)$ is proportional to $\sum\alpha_{t-1}(s')\gamma_t(s',s)\beta_t(s)$ over the branches with input $u$. Cost: about twice Viterbi's, plus storage of $\alpha$ for the block.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Forgetting the prior in later iterations.} In~\eqref{eq:bj-app} the factor $P(u_t)$ sits inside $\gamma_t$. With a uniform prior it cancels, but when the prior comes from another decoder (Chapter~30) it does not: a prior $P(u=1)=0.9$ multiplies input-$1$ branches by $1.8$ and input-$0$ branches by $0.2$ relative to $\tfrac12$.
+\end{commonmistake}
+
+\begin{intuition}
+Viterbi is a single judge announcing a verdict. BCJR is a panel that also publishes its confidence: the past ($\alpha$) and the future ($\beta$) each report what they saw, and each bit's odds are what the two reports and the present observation together say.
+\end{intuition}
+
+\begin{chemlens}
+Think of reading a mixture off a chromatogram: the signal before a peak and the signal after it both help to decide whether the peak is one compound or two. Where the analogy fails: the algorithm does not smooth a continuous curve; it combines exact probabilities over a discrete set of states.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} BCJR (also called the forward--backward algorithm) is the standard component decoder inside turbo decoders, and the same recursion is used outside coding, for example in hidden Markov models. In hardware the max-log form is common because it avoids exponentials.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:bj-lab}
+
+\lstinputlisting[caption={BCJR on the $(7,5)$ trellis: the hand example of this chapter and a comparison with Viterbi over AWGN.},label={lst:bj-lab}]{code/ch29_bcjr.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+sent  : 11 10 00 01 01 11
+recvd : 11 11 00 01 00 11
+forward metrics alpha_t(state), normalised to sum 1   (a b c d)
+  t=0: 1.0000  0.0000  0.0000  0.0000
+  t=1: 0.0122  0.9878  0.0000  0.0000
+  t=2: 0.0006  0.0526  0.4734  0.4734
+  t=3: 0.0109  0.7933  0.0979  0.0979
+  t=4: 0.0131  0.0131  0.1163  0.8576
+  t=5: 0.1302  0.0000  0.8698  0.0000
+  t=6: 1.0000  0.0000  0.0000  0.0000
+backward metrics beta_t(state), normalised to sum 1
+  t=0: 0.6058  0.1481  0.0980  0.1481
+  t=1: 0.0447  0.2982  0.3589  0.2982
+  t=2: 0.1163  0.0131  0.8576  0.0131
+  t=3: 0.0979  0.7933  0.0979  0.0109
+  t=4: 0.0526  0.4734  0.0006  0.4734
+  t=5: 0.0122  0.0000  0.9878  0.0000
+  t=6: 1.0000  0.0000  0.0000  0.0000
+a posteriori probability that each message bit is 1, and the log-likelihood ratio ln P(0)/P(1) (positive means 0):
+  u_1: P(1) = 0.9982  LLR = -6.293  -> decision 1
+  u_2: P(1) = 0.0166  LLR = +4.080  -> decision 0
+  u_3: P(1) = 0.9834  LLR = -4.080  -> decision 1
+  u_4: P(1) = 0.9982  LLR = -6.293  -> decision 1
+decisions: 1011  (sent 1011)
+AWGN comparison: 3000 blocks of 20 bits, rate 1/2, seed 29
+Eb/N0   Viterbi (best sequence) BER   BCJR (best bit) BER   blocks where bit decisions differ
+ 0.0 dB   0.07463                    0.07067              512
+ 2.0 dB   0.01183                    0.01173              51
+ 4.0 dB   0.00038                    0.00038              0
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item BCJR computes $P(u_t\mid\mathbf r)$ for every bit with a forward pass ($\alpha$) and a backward pass ($\beta$).
+    \item Product $\alpha_{t-1}\gamma_t\beta_t$, summed over branches with the same input, gives the APP.
+    \item The output $L_t$ tells the confidence of each bit, which Viterbi does not.
+    \item Bit-wise optimal: BER never above Viterbi's, the gain visible at low $E_b/N_0$.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] How many branches does one stage of the $(7,5)$ trellis have?
+
+\exercise[Calculation] Compute $\alpha_1$ for received $11$ and $p=0.1$ with uniform prior.
+
+\exercise[Calculation] Compute $\alpha_2$ from $\alpha_1$ for received $11$.
+
+\exercise[Calculation] Convert $L=+4.080$ to $P(u=0)$.
+
+\exercise[Calculation] Check that the row $\alpha_3$ of the table sums to $1$.
+
+\exercise[Calculation] Prior $P(u=1)=0.9$ is given. By how much does the LLR of $u$ shift from the uniform-prior value?
+
+\exercise[Concept] Why normalise $\alpha$ and $\beta$ at each stage?
+
+\exercise[Concept] Why can the BCJR bit decisions fail to form a valid path while the BER is still lower than Viterbi's?
+
+\exercise[Concept] Why does the lab show $0$ differing blocks at $4$ dB?
+
+\exercise[Lab] At $2$ dB, by how much does BCJR improve the BER, and in how many blocks do the two decoders differ?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{29.1:} $4$ states $\times$ $2$ inputs $=8$ branches.
+
+\textbf{29.2:} $a\to a$: $0.5\times0.01=0.005$; $a\to b$: $0.5\times0.81=0.405$; sum $0.41$; $\alpha_1=(0.0122,0.9878,0,0)$.
+
+\textbf{29.3:} As in Section~\ref{sec:bj-example}: $(0.0006,0.0526,0.4734,0.4734)$.
+
+\textbf{29.4:} $e^{-4.08}=0.01687$, $P(0)=1/(1+0.01687)=0.9834$.
+
+\textbf{29.5:} $0.0109+0.7933+0.0979+0.0979=1.0000$.
+
+\textbf{29.6:} It adds the prior LLR $\ln(0.1/0.9)=-2.197$ to $L$, pushing it towards $1$.
+
+\textbf{29.7:} The raw values shrink by a factor of order $0.1$--$0.5$ per stage and underflow on long blocks; a common factor per stage cancels in~\eqref{eq:bj-app}.
+
+\textbf{29.8:} Bit-wise decisions maximise each $P(u_t\mid\mathbf r)$ separately; the best bit for each position need not come from one single path. The expected number of wrong bits is smallest, which is what the BER measures.
+
+\textbf{29.9:} At $4$ dB errors are rare, so the most likely path and the most likely bits coincide in all $3000$ blocks.
+
+\textbf{29.10:} $0.01183-0.01173=0.0001$ (less than $1\%$ relative); the decoders differ in $51$ of $3000$ blocks.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+The algorithm is from Bahl, Cocke, Jelinek and Raviv (1974); the reference is not in our bibliography yet. Treatments with soft-output decoding are in \citet{lincostello2004} and \citet{mackay2003}. Chapter~30 shows what a soft output is good for.

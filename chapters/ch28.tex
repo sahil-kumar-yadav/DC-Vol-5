@@ -1,0 +1,250 @@
+\chapter{Sequential Decoding}
+\label{ch:sequential-decoding}
+
+\begin{prerequisites}
+Chapter~\ref{ch:viterbi-algorithm} (Viterbi algorithm and its cost), Chapter~\ref{ch:trellis-representation} (trellis), and the capacity of the binary symmetric channel (Chapter~\ref{ch:channel-capacity}).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Explain why the Viterbi algorithm is limited to short constraint lengths.
+    \item Draw the code tree and say how it differs from the trellis.
+    \item Derive the Fano metric and show that its drift on the correct path is $C-R$.
+    \item Run the stack algorithm by hand.
+    \item State why the amount of work is random and when its average stays finite.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Work That Does Not Grow With Constraint Length}
+\label{sec:sq-motivation}
+
+\paragraph{The problem it solves.} The Viterbi decoder keeps all $2^{m}$ survivors at every step. For $K=7$ that is $64$ states and is easy; for $K=25$ it would be $2^{24}\approx1.7\times10^7$ states per step, which is not. Long constraint lengths give a larger free distance, but exhaustive survivor search cannot follow them. \emph{Sequential decoding} follows one promising path at a time and backs up only when the path looks wrong. Its work does not depend on the constraint length; it depends on how noisy the channel is.
+
+\paragraph{Terms.} The \emph{code tree} lists every message as a separate branch sequence; unlike the trellis, paths never merge. A \emph{metric} scores a path; a \emph{stack} is a list of paths ordered by metric.
+
+\section{The Code Tree}
+\label{sec:sq-tree}
+
+At each step the encoder takes input $0$ or $1$, so the number of paths doubles. Figure~\ref{fig:sq-tree} shows the first three levels for the $(7,5)$ code. Because paths do not merge, the number of nodes at depth $\ell$ is $2^{\ell}$, in contrast to at most $4$ in the trellis. The trellis exploits the fact that two paths in the same state have the same future; the tree does not, and that is why a decoder on the tree needs another way to avoid searching everything.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[xscale=0.8,yscale=1.7]
+\draw[thick] (4.8,-0.45) -- (7.2,0.00) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {00};
+\draw[thick,dashed] (4.8,-0.45) -- (7.2,-0.90) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {11};
+\draw[thick] (4.8,-2.25) -- (7.2,-1.80) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {10};
+\draw[thick,dashed] (4.8,-2.25) -- (7.2,-2.70) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {01};
+\draw[thick] (2.4,-1.35) -- (4.8,-0.45) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {00};
+\draw[thick,dashed] (2.4,-1.35) -- (4.8,-2.25) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {11};
+\draw[thick] (4.8,-4.05) -- (7.2,-3.60) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {11};
+\draw[thick,dashed] (4.8,-4.05) -- (7.2,-4.50) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {00};
+\draw[thick] (4.8,-5.85) -- (7.2,-5.40) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {01};
+\draw[thick,dashed] (4.8,-5.85) -- (7.2,-6.30) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {10};
+\draw[thick] (2.4,-4.95) -- (4.8,-4.05) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {10};
+\draw[thick,dashed] (2.4,-4.95) -- (4.8,-5.85) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {01};
+\draw[thick] (0.0,-3.15) -- (2.4,-1.35) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {00};
+\draw[thick,dashed] (0.0,-3.15) -- (2.4,-4.95) node[midway,above,sloped,font=\scriptsize,inner sep=1pt] {11};
+\fill (0,-3.15) circle (2.5pt);
+\node[font=\scriptsize,left] at (0,-3.15) {start};
+\end{tikzpicture}
+\caption{The first three levels of the code tree of the $(7,5)$ code. The upper branch of each node is input $0$ (solid), the lower is input $1$ (dashed); each branch carries its output pair. The root has $2$ children, the third level has $8$ nodes.}
+\label{fig:sq-tree}
+\end{figure}
+
+\section{The Fano Metric}
+\label{sec:sq-metric}
+
+\paragraph{The problem.} Paths in the tree have different lengths. A long path that has gone wrong must not look better than a short correct one just because it has accumulated more terms. We need a metric that grows along the \emph{correct} path and falls along a wrong one.
+
+\paragraph{Derivation.} Take a binary symmetric channel with crossover probability $p$ and a rate-$R$ code. For a received bit $r$ and a code bit $v$, compare the likelihood of the path with the likelihood that $r$ is a random bit, $P(r)=\tfrac12$. The bit metric is
+\[
+  \mu(r,v)=\log_2\frac{P(r\mid v)}{P(r)}-R=\begin{cases}\log_2\bigl(2(1-p)\bigr)-R&\text{if }r=v,\\\log_2(2p)-R&\text{if }r\ne v.\end{cases}
+\]
+The first term is the log-likelihood ratio between ``this is the codeword'' and ``this is a random word''. The bias $-R$ per coded bit (a total of $nR=1$ bit per branch for $k=1$) penalises long paths: a random wrong path of length $\ell$ pays about $\ell$ bits of bias but earns nothing. For $p=0.1$ and $R=\tfrac12$ the lab prints $\mu=+0.348$ for a matching bit and $\mu=-2.822$ for a mismatch; for $p=0.05$, $+0.426$ and $-3.822$.
+
+\paragraph{Drift.} Along the correct path the received bit differs from $v$ with probability $p$, so the expected metric per coded bit is
+\[
+  (1-p)\log_2\bigl(2(1-p)\bigr)+p\log_2(2p)-R=1-H_b(p)-R=C-R,
+\]
+since $(1-p)\log_2(2(1-p))+p\log_2(2p)=1+(1-p)\log_2(1-p)+p\log_2p=1-H_b(p)=C$. For $p=0.1$: $0.9(0.348)+0.1(-2.822)=0.3132-0.2822=+0.031$, and $C-R=0.531-0.5=0.031$. The metric drifts up along the correct path \emph{iff $R<C$}. On a wrong path the received bits match half the time at random: $\tfrac12(0.348)+\tfrac12(-2.822)=-1.237$ per coded bit, drifting strongly down.
+
+\begin{sanitycheck}
+For $p=0.05$: $C=0.7136$, so the drift on the correct path is $0.2136$ per coded bit, and by the bit metrics $0.95(0.426)+0.05(-3.822)=0.4047-0.1911=0.2136$. \emph{Both agree.} This ties sequential decoding to the capacity of Chapter~\ref{ch:channel-capacity}: it works only where coding is possible at all.
+\end{sanitycheck}
+
+\section{The Stack Algorithm}
+\label{sec:sq-stack}
+
+\begin{enumerate}
+    \item Put the root, metric $0$, on the stack.
+    \item Remove the path with the best metric from the top. If it has reached the end of the block, output it.
+    \item Otherwise \emph{extend} it: compute the metrics of its two children (one child in the tail) and insert them into the stack in order.
+    \item Repeat from step 2.
+\end{enumerate}
+If a path turns bad, its metric falls below paths that were set aside, and the decoder automatically goes back to them.
+
+\begin{workedexample}[Decoding $11\,11\,00\,01\,00\,11$ with $p=0.1$]
+This is the message $1011$ (coded $11\,10\,00\,01\,01\,11$) with errors in stage $2$ and stage $5$, as in Chapters~\ref{ch:trellis-representation} and~\ref{ch:viterbi-algorithm}. With $\mu=+0.348$ and $-2.822$ the lab's trace is:
+\begin{center}
+\begin{tabular}{rcccl}
+\toprule
+extension & depth & metric & path popped & comment\\\midrule
+1 & 0 & $+0.000$ & (root) & \\
+2 & 1 & $+0.696$ & $1$ & two matches\\
+3 & 2 & $-1.778$ & $10$ & one match, one miss\\
+4 & 3 & $-1.082$ & $101$ & matches again\\
+5 & 4 & $-0.386$ & $1011$ & \\
+6 & 2 & $-1.778$ & $11$ & back up: beats $10110$ ($-2.860$)\\
+7 & 5 & $-2.860$ & $10110$ & second error: one miss\\\bottomrule
+\end{tabular}
+\end{center}
+After extension $7$ the best entry is $101100$ with metric $-2.164$ (its last pair $11$ matches), at depth $6$: the end. The decoded message is $1011$. The decoder made $7$ extensions; Viterbi computed $28$ branch metrics (Chapter~\ref{ch:trellis-representation}). Without any channel error the same run needs only $6$ extensions, one per stage (lab-verified).
+\end{workedexample}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\textwidth,height=5.2cm,xlabel={stage (depth)},ylabel={path metric},xmin=0,xmax=6.3,ymin=-3.5,ymax=1.2,grid=both,grid style={gray!25},legend style={font=\scriptsize,at={(0.97,0.97)},anchor=north east}]
+\addplot[thick,mark=*,blue!70!black] coordinates {(0,0) (1,0.696) (2,-1.778) (3,-1.082) (4,-0.386) (5,-2.860) (6,-2.164)};
+\legend{path of message $1011$}
+\end{axis}
+\end{tikzpicture}
+\caption{Metric along the correct path of the worked example. A stage without error adds $2\times0.348=0.696$; a stage with one channel error adds $0.348-2.822=-2.474$ (stages $2$ and $5$).}
+\label{fig:sq-metric}
+\end{figure}
+
+\section{Why the Work Is Random}
+\label{sec:sq-random}
+
+The number of extensions depends on the noise: with few errors the correct path stays on top and the work is about one extension per bit; a burst of errors makes the metric drop, so the decoder must back up and try many alternatives. The lab decodes $150$ blocks of $100$ bits with the $K=7$ code ($171$, $133$ octal) on a BSC, giving up after $60\,000$ extensions per block:
+
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+$p$ & blocks decoded right & mean ext./bit & 99th percentile & maximum\\\midrule
+$0.01$ & $150$ & $1.08$ & $1.29$ & $1.43$\\
+$0.03$ & $150$ & $1.23$ & $3.07$ & $3.23$\\
+$0.05$ & $142$ & $3.29$ & $27.24$ & $120.64$\\
+$0.07$ & $123$ & $10.76$ & $171.96$ & $394.06$\\\bottomrule
+\end{tabular}
+\end{center}
+For reference the Viterbi decoder of the same code does $128$ branch computations per bit. At low noise sequential decoding does about $1$ extension per bit ($2$ branch computations); but the tail of the distribution is heavy and grows rapidly with $p$: the maximum is $120$ times the mean at $p=0.05$ and the mean itself is $10$ at $p=0.07$.
+
+\paragraph{When is the mean finite?} A classical result (quoted without proof) is that the average number of extensions per bit stays finite only if $R<R_0$, the \emph{cutoff rate}, and for a BSC
+\[
+  R_0=1-\log_2\bigl(1+2\sqrt{p(1-p)}\bigr).
+\]
+The lab numbers are consistent: for $R=\tfrac12$ the condition $R_0>\tfrac12$ holds when $p<0.0449$; $R_0=0.577$ at $p=0.03$ (mean $1.23$) but $R_0=0.478$ at $p=0.05$ and $0.405$ at $p=0.07$, below the rate: the tails become heavy and the lab shows maxima over $100$. The cutoff rate is lower than capacity ($C=0.714$ at $p=0.05$), so sequential decoding cannot work up to capacity.
+
+\paragraph{The Fano algorithm.} The stack grows with the work. Fano's algorithm (not detailed here) keeps no stack: it moves along one path and lowers or raises a threshold, trading memory for repeated work. Both algorithms are called sequential decoding.
+
+\begin{keyresult}
+\textbf{Sequential decoding.} Follow the best path on the code tree, using the Fano metric $\log_2[P(r\mid v)/P(r)]-R$ per coded bit. The metric drifts by $C-R$ per coded bit on the correct path. Work is a random variable: about $1$ extension per bit at low noise, heavy-tailed near the cutoff rate $R_0$, independent of the constraint length.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Using the plain Hamming distance as the metric.} Comparing paths of different lengths by the raw number of mismatches always favours the shortest path, so the decoder would never go deep. The bias $-R$ is what makes long correct paths look better than short wrong ones.
+\end{commonmistake}
+
+\begin{intuition}
+Sequential decoding is a hiker following a trail with a good compass: as long as the readings agree, walking is quick. Only when the readings disagree does the hiker go back to the last fork. The expected effort is small on a good day and unbounded in a storm.
+\end{intuition}
+
+\begin{chemlens}
+This resembles a chromatographic search, where one follows the most promising fraction and returns to earlier fractions only if it fails. Where the analogy fails: in the decoder the cost of backing up is a random walk with a drift that depends on how much better the code rate is than the channel allows ($C-R$), and no laboratory step has such a threshold at which the average time becomes infinite.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Sequential decoding was used for long-constraint-length convolutional codes in early deep-space work. Today it is of mainly historical and conceptual interest for convolutional codes, while the idea of following the most promising path and backing up returns in list decoding of polar codes (Chapter~35). Particular missions are not detailed here.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:sq-lab}
+
+\lstinputlisting[caption={Stack-algorithm sequential decoding with the Fano metric: the worked example and a $K=7$ simulation of the work per bit.},label={lst:sq-lab}]{code/ch28_sequential.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+p = 0.1: matching bit +0.348, mismatching bit -2.822  (rate 0.5, log base 2)
+p = 0.05: matching bit +0.426, mismatching bit -3.822  (rate 0.5, log base 2)
+p = 0.02: matching bit +0.471, mismatching bit -5.144  (rate 0.5, log base 2)
+sent  : 11 10 00 01 01 11
+recvd : 11 11 00 01 00 11
+  extend #1: depth 0, metric +0.000, path -
+  extend #2: depth 1, metric +0.696, path 1
+  extend #3: depth 2, metric -1.778, path 10
+  extend #4: depth 3, metric -1.082, path 101
+  extend #5: depth 4, metric -0.386, path 1011
+  extend #6: depth 2, metric -1.778, path 11
+  extend #7: depth 5, metric -2.860, path 10110
+decoded: 1011  node extensions: 7
+Viterbi on the same terminated trellis computes 28 branch metrics (Chapter 26)
+K = 7 generators: 171 octal = 1111001 , 133 octal = 1011011
+stack decoding of 150 blocks of 100 bits (+6 tail), BSC, seed 28; Viterbi would do 128 branch metrics per bit
+   p    blocks right  gave up   mean ext/bit   99th pct ext/bit   max ext/bit
+  0.01    150           0          1.08            1.29              1.43
+  0.03    150           0          1.23            3.07              3.23
+  0.05    142           0          3.29           27.24            120.64
+  0.07    123           0         10.76          171.96            394.06
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item The code tree has $2^{\ell}$ nodes at depth $\ell$; a path never merges with another.
+    \item Fano metric: $\log_2[P(r\mid v)/P(r)]-R$ per coded bit; the drift on the correct path is $C-R$.
+    \item Stack algorithm: always extend the best path; back up automatically when it falls.
+    \item The work is random and heavy-tailed; the average is finite only for $R<R_0$.
+    \item Work per bit is about $1$ extension at low noise, regardless of $K$ (lab).
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] How many nodes does the code tree have at depth $5$? How many does the trellis of the $(7,5)$ code have at most at any stage?
+
+\exercise[Calculation] Compute the Fano bit metrics for $p=0.05$ and $R=\tfrac12$.
+
+\exercise[Calculation] Compute the drift per coded bit on the correct path for $p=0.05$ from (a) the bit metrics and (b) $C-R$.
+
+\exercise[Calculation] Compute $R_0$ for $p=0.02$ and say whether $R=\tfrac12$ lies below it.
+
+\exercise[Calculation] Find the $p$ at which $R_0=\tfrac12$.
+
+\exercise[Calculation] For $p=0.1$ compute the metric of the path $10$ against the received $11\,11$.
+
+\exercise[Calculation] Expected metric change per coded bit on a path that is wrong (received bits independent of the path), for $p=0.1$.
+
+\exercise[Concept] Why does the metric need the bias $-R$?
+
+\exercise[Concept] Why is sequential decoding's work heavy-tailed?
+
+\exercise[Lab] At $p=0.03$ how many extensions per bit does the lab need on average, at most, and for $99\%$ of blocks?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{28.1:} $2^5=32$ nodes; at most $4$ in the trellis.
+
+\textbf{28.2:} Match: $\log_2(2\cdot0.95)-0.5=0.926-0.5=+0.426$. Miss: $\log_2(0.1)-0.5=-3.322-0.5=-3.822$.
+
+\textbf{28.3:} (a) $0.95(0.426)+0.05(-3.822)=0.4047-0.1911=0.2136$. (b) $C=1-H_b(0.05)=1-0.2864=0.7136$; $C-R=0.2136$.
+
+\textbf{28.4:} $2\sqrt{0.02\cdot0.98}=2\sqrt{0.0196}=0.28$; $R_0=1-\log_2(1.28)=1-0.356=0.644$. Yes, $\tfrac12<0.644$.
+
+\textbf{28.5:} $1+2\sqrt{p(1-p)}=2^{1/2}$, so $\sqrt{p(1-p)}=(\sqrt2-1)/2=0.2071$, $p(1-p)=0.0429$, $p=0.0449$.
+
+\textbf{28.6:} Path $10$: outputs $11,10$. Against $11,11$: $11$ matches ($2\times0.348=0.696$); $10$ vs $11$: one match, one miss ($0.348-2.822=-2.474$). Total $-1.778$.
+
+\textbf{28.7:} $\tfrac12(0.348)+\tfrac12(-2.822)=-1.237$.
+
+\textbf{28.8:} Without the bias a long wrong path would earn about as much as a short correct one; the bias subtracts $R$ per coded bit, so a path must keep matching better than random to stay ahead.
+
+\textbf{28.9:} A burst of errors drops the metric of the correct path below many alternatives; each of them must be explored, and the number of alternatives grows exponentially with the depth of the dip. So large amounts of work are rare but not negligible.
+
+\textbf{28.10:} Mean $1.23$, maximum $3.23$, $99$th percentile $3.07$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Sequential decoding, the cutoff rate and the analysis of the work are treated in \citet{lincostello2004}; Wozencraft and Fano originated the method (references not in our bibliography). Chapter~29 returns to the trellis for an algorithm that gives probabilities, not a single best path.

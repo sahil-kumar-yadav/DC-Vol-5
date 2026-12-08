@@ -1,0 +1,244 @@
+\chapter{Successive Cancellation Decoding}
+\label{ch:successive-cancellation-decoding}
+
+\begin{prerequisites}
+Chapter~\ref{ch:polar-codes} (the polar transform, frozen bits), Chapter~\ref{ch:belief-propagation-and-message-passing} (the check-node rule), and LLRs (Chapter~\ref{ch:channel-models}).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Derive the two LLR functions $f$ and $g$ of the polar decoder.
+    \item Decode a polar code of length $4$ by hand.
+    \item State the order in which the decoder visits the bits and why re-encoding is needed.
+    \item Count the operations and say why the cost is $N\log_2N$.
+    \item Explain error propagation and why the decoder is sensitive to wrong decisions.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Decoding in a Fixed Order}
+\label{sec:sk-motivation}
+
+\paragraph{The problem it solves.} The polar encoder of Chapter~\ref{ch:polar-codes} has a simple recursive structure, and the decoder can follow it: decide the bits $u_0,u_1,\dots$ one after the other, each time assuming the earlier decisions are right and \emph{cancelling} their effect. This is \emph{successive cancellation} (SC) decoding. It uses no iterations and a fixed amount of work.
+
+\paragraph{Terms.} The decoder is given the channel LLRs $L_0,\dots,L_{N-1}$ (positive means bit $0$) and the set of frozen positions. A \emph{leaf} is the decision for one input bit $u_i$.
+
+\section{The Two Functions}
+\label{sec:sk-fg}
+
+Look at one step of the transform: $x_1=u_1\oplus u_2$, $x_2=u_2$, with channel LLRs $a$ for $x_1$ and $b$ for $x_2$.
+
+\paragraph{Deciding $u_1$ (with $u_2$ unknown).} We have $u_1=x_1\oplus x_2$, the XOR of two bits with independent evidence. This is exactly the check-node situation of Chapter~\ref{ch:belief-propagation-and-message-passing}:
+\begin{equation}
+  f(a,b)=2\tanh^{-1}\!\Bigl(\tanh\frac a2\,\tanh\frac b2\Bigr).
+  \label{eq:sk-f}
+\end{equation}
+\emph{Numerical example:} $f(2.0,-1.0)=-0.7353$ and $f(4.0,3.0)=2.6876$ (lab).
+
+\paragraph{Deciding $u_2$ (with $u_1=w$ known).} Now $x_1=w\oplus u_2$, so $x_1$ says $u_2=x_1\oplus w$: if $w=0$ the LLR $a$ points to $u_2$ unchanged, if $w=1$ it is flipped to $-a$. $x_2=u_2$ gives the LLR $b$ directly. The two pieces of independent evidence add:
+\begin{equation}
+  g(a,b,w)=b+(1-2w)\,a.
+  \label{eq:sk-g}
+\end{equation}
+\emph{Numerical example:} $g(2.0,-1.0,0)=-1.0+2.0=+1.0$, but $g(2.0,-1.0,1)=-1.0-2.0=-3.0$ (lab): the sign of the earlier decision changes the opinion.
+
+\begin{sanitycheck}
+For strong inputs, $f$ is close to $\min(|a|,|b|)$ with the sign of the product (the weakest-link behaviour of Chapter~\ref{ch:belief-propagation-and-message-passing}), and $g$ adds magnitudes when the two looks at $u_2$ agree: $a=b=5$, $w=0$ gives $10$. For a weak input, $f(a,0)=0$: a completely uncertain $x_2$ makes $u_1$ completely uncertain, as it should.
+\end{sanitycheck}
+
+\section{The Recursion}
+\label{sec:sk-recursion}
+
+For length $N$ the codeword is $\mathbf x=(\mathrm{enc}(\mathbf u_a\oplus\mathbf u_b),\mathrm{enc}(\mathbf u_b))$. Write $\mathbf c_1,\mathbf c_2$ for the two halves. Since $\mathrm{enc}$ is linear, $\mathbf c_1\oplus\mathbf c_2=\mathrm{enc}(\mathbf u_a)$.
+\begin{enumerate}
+    \item \textbf{Left.} For $j=0,\dots,N/2-1$ form $f(L_j,L_{j+N/2})$: these are LLRs of the bits of $\mathrm{enc}(\mathbf u_a)$. Run the length-$N/2$ decoder on them to get $\hat{\mathbf u}_a$.
+    \item \textbf{Re-encode.} Compute $\mathbf w=\mathrm{enc}(\hat{\mathbf u}_a)$.
+    \item \textbf{Right.} Form $g(L_j,L_{j+N/2},w_j)$: LLRs of $\mathbf c_2=\mathrm{enc}(\mathbf u_b)$. Run the length-$N/2$ decoder to get $\hat{\mathbf u}_b$.
+\end{enumerate}
+At a leaf: if the position is frozen decide $0$; otherwise decide by the sign of the LLR. The bits come out in order $u_0,u_1,\dots,u_{N-1}$.
+
+\paragraph{Cost.} Each call at length $N$ does $N/2$ evaluations of $f$ and $N/2$ of $g$, then two calls at length $N/2$: $C(N)=2C(N/2)+N$, $C(1)=0$, which gives $C(N)=N\log_2N$. For $N=8$: $8+2\cdot4+4\cdot2=24=8\cdot3$. For $N=1024$: $10\,240$ operations.
+
+\section{A Hand Example, \texorpdfstring{$N=4$}{N=4}}
+\label{sec:sk-hand}
+
+Take $N=4$, information set $\{2,3\}$ (frozen $0,1$), message bits $(u_2,u_3)=(1,0)$, so $\mathbf u=0010$. The codeword is $\mathbf x=(\mathrm{enc}(\mathbf u_a\oplus\mathbf u_b),\mathrm{enc}(\mathbf u_b))$ with $\mathbf u_a=00$, $\mathbf u_b=10$, $\mathrm{enc}(10)=(1\oplus0,0)=10$, so $\mathbf x=1010$. Suppose the channel LLRs are $L=(-2.0,+1.0,+0.5,+3.0)$. The hard decisions $1000$ have one error (the third bit).
+
+\paragraph{Left half ($\mathbf u_a=(u_0,u_1)$).} $f(L_0,L_2)=f(-2.0,0.5)$: $\tanh(-1)=-0.7616$, $\tanh(0.25)=0.2449$, product $-0.1865$, so $-0.3775$. $f(L_1,L_3)=f(1.0,3.0)=0.8912$. The length-$2$ decoder on $(-0.3775,0.8912)$: $u_0$ has LLR $f(-0.3775,0.8912)=-0.156$, but $u_0$ is frozen, so decide $0$. $u_1$ has LLR $g(-0.3775,0.8912,0)=0.514$; frozen, decide $0$. So $\hat{\mathbf u}_a=00$ and $\mathbf w=\mathrm{enc}(00)=00$.
+
+\paragraph{Right half ($\mathbf u_b=(u_2,u_3)$).} $g(L_0,L_2,0)=0.5-2.0=-1.5$ and $g(L_1,L_3,0)=3.0+1.0=4.0$. The length-$2$ decoder on $(-1.5,4.0)$: $u_2$ has LLR $f(-1.5,4.0)=-1.425$, not frozen, decide $1$. Then $u_3$ has LLR $g(-1.5,4.0,1)=4.0+(1-2)(-1.5)=5.5$, decide $0$.
+
+The decoded $\mathbf u=0010$ is the sent word, although the channel made one error: the strong value $L_3=3.0$ and the frozen zeros outweighed the weak wrong value $L_2=0.5$.
+
+\begin{sanitycheck}
+Run the second method: encode $\hat{\mathbf u}=0010$ to get $\mathbf x=1010$; its signs are the same as those of the received LLRs $(-,+,+,+)$ except at position $2$. The four words with $u_0=u_1=0$ are $\mathbf u=0000,0001,0010,0011$, with codewords $0000,1111,1010,0101$. Score each by the correlation $\sum_i(1-2x_i)L_i$: $0000\colon-2+1+0.5+3=2.5$; $1111\colon2-1-0.5-3=-2.5$; $1010\colon2+1-0.5+3=5.5$; $0101\colon-2-1+0.5-3=-5.5$. The maximum is $1010$ \emph{(agrees with SC)}.
+\end{sanitycheck}
+
+\section{Length Eight}
+\label{sec:sk-eight}
+
+For the $(8,4)$ code of Chapter~\ref{ch:polar-codes} (information set $\{3,5,6,7\}$) with message $1011$ and $\mathbf x=10100101$, the lab draws noise and gets the channel LLRs
+\[ -6.39,\ +2.52,\ -0.16,\ -1.33,\ +4.88,\ -4.73,\ +5.62,\ -3.95. \]
+The hard decisions $10110101$ have one error (position $3$). The leaf decisions, in the order of decoding:
+\begin{center}
+\small
+\begin{tabular}{cccl}
+\toprule
+leaf & LLR & type & decision\\\midrule
+$u_0$ & $-0.08$ & frozen & $0$\\
+$u_1$ & $-0.86$ & frozen & $0$\\
+$u_2$ & $+1.13$ & frozen & $0$\\
+$u_3$ & $-6.00$ & information & $1$\\
+$u_4$ & $+2.57$ & frozen & $0$\\
+$u_5$ & $+8.39$ & information & $0$\\
+$u_6$ & $-9.88$ & information & $1$\\
+$u_7$ & $-26.93$ & information & $1$\\\bottomrule
+\end{tabular}
+\end{center}
+The decoded $\mathbf u=00010011$ is correct. Note that the frozen leaves $u_0$ and $u_1$ have \emph{negative} LLRs but the decoder knows these bits are $0$ and overrides them, which is information that a decoder without freezing would not have.
+
+\section{Performance and Error Propagation}
+\label{sec:sk-perf}
+
+The lab uses codes of rate $\tfrac12$ designed on the BEC with $\varepsilon=0.5$ (Chapter~\ref{ch:polar-codes}), AWGN, random messages:
+\begin{center}
+\small
+\begin{tabular}{cccc}
+\toprule
+$N$, $K$ & $E_b/N_0$ & frame errors & bit error rate\\\midrule
+$64,32$ & $1$ dB & $289/1000$ & $0.08941$\\
+$64,32$ & $2$ dB & $136/1000$ & $0.04025$\\
+$64,32$ & $3$ dB & $33/1000$ & $0.00744$\\
+$64,32$ & $4$ dB & $5/1000$ & $0.00112$\\
+$512,256$ & $1$ dB & $197/300$ & $0.16057$\\
+$512,256$ & $2$ dB & $41/300$ & $0.02240$\\
+$512,256$ & $3$ dB & $4/300$ & $0.00086$\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=0.8\textwidth,height=6cm,xlabel={$E_b/N_0$ (dB)},ylabel={frame error rate},xmin=0.8,xmax=4.2,ymin=2e-3,ymax=1,grid=both,grid style={gray!25},legend style={font=\scriptsize,at={(0.97,0.97)},anchor=north east}]
+\addplot[thick,blue!70!black,mark=*] coordinates {(1,0.289) (2,0.136) (3,0.033) (4,0.005)};
+\addplot[thick,red!70!black,mark=square*] coordinates {(1,0.6567) (2,0.1367) (3,0.01333)};
+\legend{{$N=64,K=32$},{$N=512,K=256$}}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Frame error rate of SC decoding for rate $\tfrac12$. The longer code has the steeper curve: it is worse at $1$ dB, about equal at $2$ dB and better at $3$ dB. The $N=512$ points come from only $300$ frames each.}
+\label{fig:sk-fer}
+\end{figure}
+Two observations. First, the longer code falls faster with $E_b/N_0$ (a steeper ``waterfall'') but is \emph{worse} at $1$ dB, with a bit error rate of $0.16$, higher than uncoded BPSK ($0.056$ at $1$ dB). Second, this is the signature of \emph{error propagation}: one wrong decision on an information bit feeds a wrong $w$ into every later $g$ step and spoils later decisions, so a frame that fails tends to fail with many bit errors. (We infer this from the high bit error rate relative to the frame error rate; the lab does not measure it directly.) Part of the loss is also that the code was designed for the erasure channel, not for AWGN. The SC decoder has no second chance; Chapter~35 gives it a list of alternatives.
+
+\begin{keyresult}
+\textbf{SC decoding.} $f(a,b)=2\tanh^{-1}(\tanh\frac a2\tanh\frac b2)$, $g(a,b,w)=b+(1-2w)a$. Decode the left half, re-encode, decode the right half; frozen leaves are $0$, others by the sign of the LLR. Cost $N\log_2N$; a wrong early decision is not corrected.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Using the decoded bits $\hat u$ instead of their re-encoding in $g$.} The function $g$ needs $w$, a bit of $\mathrm{enc}(\hat{\mathbf u}_a)$ (a codeword-domain value), not the individual input bits $\hat u_j$. For $N=2$ they coincide; for $N\ge4$ they do not.
+\end{commonmistake}
+
+\begin{intuition}
+The decoder reads the answer like a combination lock: it settles the first digits, takes them as true and uses them to read the next ones. If the first digit is wrong, every later reading is made against a false assumption.
+\end{intuition}
+
+\begin{chemlens}
+This resembles a sequential titration or a stepwise synthesis in which each step assumes the previous one completed. Where the analogy fails: here the intermediate result is not checked against a physical reference, and nothing indicates that a step has failed until the very end.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Plain SC decoding is the baseline; practical decoders add a list of candidate paths and an outer cyclic redundancy check (Chapter~35) and use hardware-friendly min-sum forms of $f$. Particular chip designs are not covered here.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:sk-lab}
+
+\lstinputlisting[caption={Successive cancellation decoding: $f$ and $g$, the $N=8$ trace, and simulations for $N=64$ and $N=512$.},label={lst:sk-lab}]{code/ch34_sc_decoding.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+f(a, b) = 2 atanh( tanh(a/2) tanh(b/2) )   (log-likelihood ratio of u1 = x1 + x2)
+  f(+2.0, -1.0) = -0.7353   f(+4.0, +3.0) = 2.6876
+g(a, b, w) = b + (1 - 2w) a   (LLR of u2 once u1 is known; w is the re-encoded bit)
+  g(+2.0, -1.0, w = 0) = 1.0   g(+2.0, -1.0, w = 1) = -3.0
+N = 8, information set [3, 5, 6, 7] , message 1011 , codeword 10100101
+channel LLRs: -6.39 +2.52 -0.16 -1.33 +4.88 -4.73 +5.62 -3.95
+hard decisions on the channel: 10110101  bit errors: 1
+leaf decisions in the order the decoder makes them (u_0 first):
+  u_0: LLR    -0.08  frozen -> 0
+  u_1: LLR    -0.86  frozen -> 0
+  u_2: LLR    +1.13  frozen -> 0
+  u_3: LLR    -6.00  decide 1
+  u_4: LLR    +2.57  frozen -> 0
+  u_5: LLR    +8.39  decide 0
+  u_6: LLR    -9.88  decide 1
+  u_7: LLR   -26.93  decide 1
+decoded u: 00010011   sent u: 00010011   correct: True
+decoded message: 1011
+SC decoding, rate 1/2, design on BEC(0.5), AWGN, random messages
+  N=  64 K=  32  1.0 dB   frame errors  289/1000   bit error rate 0.08941
+  N=  64 K=  32  2.0 dB   frame errors  136/1000   bit error rate 0.04025
+  N=  64 K=  32  3.0 dB   frame errors   33/1000   bit error rate 0.00744
+  N=  64 K=  32  4.0 dB   frame errors    5/1000   bit error rate 0.00112
+  N= 512 K= 256  1.0 dB   frame errors  197/300   bit error rate 0.16057
+  N= 512 K= 256  2.0 dB   frame errors   41/300   bit error rate 0.02240
+  N= 512 K= 256  3.0 dB   frame errors    4/300   bit error rate 0.00086
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item $f$ (check-node rule) gives the LLR of $u_1=x_1\oplus x_2$; $g=b+(1-2w)a$ gives that of $u_2$ once $u_1=w$ is known.
+    \item Decode the left half, re-encode it, then decode the right half.
+    \item Frozen leaves are $0$, whatever the LLR says.
+    \item Cost $N\log_2N$; errors propagate because decisions are never revised.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Compute $f(4.0,3.0)$.
+
+\exercise[Calculation] Compute $g(2.0,-1.0,1)$.
+
+\exercise[Calculation] For the min-sum approximation $f\approx\operatorname{sign}(a)\operatorname{sign}(b)\min(|a|,|b|)$, find the value for $(2.0,-1.0)$ and compare with the exact $-0.7353$.
+
+\exercise[Calculation] Count the $f$ and $g$ evaluations for $N=16$ and $N=1024$.
+
+\exercise[Calculation] Decode $N=4$ (information set $\{2,3\}$) from the LLRs $+1.5$, $-0.5$, $+2.0$, $+1.0$.
+
+\exercise[Calculation] In the $N=4$ example of this chapter, find the codeword for $\mathbf u=0011$.
+
+\exercise[Concept] Why must the decoder re-encode the left half?
+
+\exercise[Concept] Why does an early wrong decision damage later ones?
+
+\exercise[Concept] Why is a frozen leaf decided as $0$ even when its LLR is negative?
+
+\exercise[Lab] Compare the frame error rates of $N=64$ and $N=512$ at $2$ dB and at $3$ dB.
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{34.1:} $\tanh2=0.9640$, $\tanh1.5=0.9051$, product $0.8725$, $2\tanh^{-1}(0.8725)=2.6876$.
+
+\textbf{34.2:} $-1.0+(1-2)(2.0)=-3.0$.
+
+\textbf{34.3:} $-\min(2,1)=-1.0$; the exact value is $-0.735$, so min-sum overestimates the magnitude.
+
+\textbf{34.4:} $N\log_2N$: $16\cdot4=64$ in total ($32$ of $f$, $32$ of $g$); $1024\cdot10=10\,240$.
+
+\textbf{34.5:} Left: $f(1.5,2.0)=1.056$, $f(-0.5,1.0)=-0.227$; the leaves $u_0,u_1$ are frozen, so $\hat{\mathbf u}_a=00$, $\mathbf w=00$. Right: $g(1.5,2.0,0)=3.5$, $g(-0.5,1.0,0)=0.5$. $u_2$: $f(3.5,0.5)=+0.470$ so $0$; $u_3$: $g(3.5,0.5,0)=4.0$ so $0$. Decoded $\mathbf u=0000$ although the channel had one negative LLR.
+
+\textbf{34.6:} $\mathbf u_a=00$, $\mathbf u_b=11$: $\mathrm{enc}(11)=(1\oplus1,1)=01$; $\mathbf x=(\mathrm{enc}(11),\mathrm{enc}(11))=0101$ (matches the codeword list in the sanity check).
+
+\textbf{34.7:} The channel LLRs of the right half involve $\mathbf c_1\oplus\mathbf c_2=\mathrm{enc}(\mathbf u_a)$; to use them for $\mathbf c_2$ we must remove that term, which needs $\mathbf w=\mathrm{enc}(\hat{\mathbf u}_a)$.
+
+\textbf{34.8:} A wrong $\hat{\mathbf u}_a$ gives a wrong $\mathbf w$; then $g$ has the wrong sign in some positions, and the LLRs for the right half point the wrong way.
+
+\textbf{34.9:} The frozen bit is known to be $0$ by construction; that knowledge is worth more than the noisy LLR.
+
+\textbf{34.10:} At $2$ dB: $136/1000=0.136$ against $41/300=0.137$; at $3$ dB: $33/1000=0.033$ against $4/300=0.013$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+SC decoding is described in Arikan's 2009 paper (reference not in the bibliography yet); \citet{lincostello2004} covers related decoding material. Chapter~35 extends the decoder with a list.

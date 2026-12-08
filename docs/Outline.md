@@ -36,13 +36,13 @@ Writing batches: 1-6, 7-13, 14-20, 21-27, 28-34, 35-40.
 | 25 | Convolutional Codes | Draft |
 | 26 | Trellis Representation | Draft |
 | 27 | Viterbi Algorithm | Draft |
-| 28 | Sequential Decoding | Planned |
-| 29 | BCJR Algorithm | Planned |
-| 30 | Turbo Codes | Planned |
-| 31 | LDPC Codes | Planned |
-| 32 | Belief Propagation and Message Passing | Planned |
-| 33 | Polar Codes | Planned |
-| 34 | Successive Cancellation Decoding | Planned |
+| 28 | Sequential Decoding | Draft |
+| 29 | BCJR Algorithm | Draft |
+| 30 | Turbo Codes | Draft |
+| 31 | LDPC Codes | Draft |
+| 32 | Belief Propagation and Message Passing | Draft |
+| 33 | Polar Codes | Draft |
+| 34 | Successive Cancellation Decoding | Draft |
 | 35 | Successive Cancellation List Decoding | Planned |
 | 36 | Concatenated Codes | Planned |
 | 37 | Interleaving | Planned |

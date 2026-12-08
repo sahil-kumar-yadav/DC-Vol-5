@@ -1,0 +1,257 @@
+\chapter{Turbo Codes}
+\label{ch:turbo-codes}
+
+\begin{prerequisites}
+Chapter~\ref{ch:bcjr-algorithm} (BCJR and soft outputs), Chapter~\ref{ch:convolutional-codes} (convolutional encoders), and Chapter~\ref{ch:noisy-channel-coding-theorem} (what capacity promises).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Describe a recursive systematic convolutional (RSC) encoder and compute its parity stream by hand.
+    \item Draw the parallel concatenation of two RSC encoders joined by an interleaver, and state its rate.
+    \item Define extrinsic information and show why only it is passed between the decoders.
+    \item Follow an iteration by hand on a block of $12$ bits.
+    \item Read a BER-versus-iteration curve and say when more iterations stop helping.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Two Weak Codes Make One Strong Code}
+\label{sec:tb-motivation}
+
+\paragraph{The problem it solves.} Chapter~\ref{ch:noisy-channel-coding-theorem} says that long random codes approach capacity, and Chapter~\ref{ch:sequential-decoding} shows that the decoding work for long codes is the obstacle. Berrou, Glavieux and Thitimajshima (1993) showed that two \emph{short-memory} convolutional codes, joined through a pseudo-random shuffle of the message and decoded by passing soft opinions back and forth, perform within about half a decibel of the Shannon limit for long blocks (stated from memory; the reference is not in our bibliography). The code looks random because of the shuffle, yet each decoder works on a small $4$-state trellis.
+
+\paragraph{Terms.} A code is \emph{systematic} if the message bits appear unchanged in the codeword. An \emph{interleaver} $\pi$ is a fixed permutation of the $N$ message bits. \emph{Extrinsic} information about a bit is the part of a decoder's opinion that comes from \emph{other} bits, not from the bit's own received value.
+
+\section{The Recursive Systematic Encoder}
+\label{sec:tb-rsc}
+
+We use the $(7,5)$ code of Chapter~\ref{ch:convolutional-codes} in recursive form: feedback polynomial $1+D+D^2$ (octal $7$), feedforward $1+D^2$ (octal $5$). With state $(s_1,s_2)$ and input $u$,
+\[
+  a=u\oplus s_1\oplus s_2,\qquad p=a\oplus s_2,\qquad\text{next state }(a,s_1).
+\]
+The output is the pair $(u,p)$: the message bit itself and one parity bit.
+
+\paragraph{Hand example.} Input $1$ followed by zeros, starting in state $(0,0)$. Step 1: $a=1$, $p=1$, state $(1,0)$. Step 2: $u=0$, $a=0\oplus1\oplus0=1$, $p=1\oplus0=1$, state $(1,1)$. Step 3: $a=0\oplus1\oplus1=0$, $p=0\oplus1=1$, state $(0,1)$. Step 4: $a=0\oplus0\oplus1=1$, $p=1\oplus1=0$, state $(1,0)$. The lab continues: $p=1,1,1,0,1,1,0,1,\dots$ and never ends. A single $1$ at the input produces parity forever; this is what ``recursive'' means. In a non-recursive code a single error in the message touches only $K$ outputs; here it touches an unbounded stretch, and that is useful: two messages that differ by little in the first encoder differ by much in the second after the shuffle.
+
+\section{Parallel Concatenation}
+\label{sec:tb-parallel}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[blk/.style={draw,rounded corners,minimum width=22mm,minimum height=9mm,font=\small},>={Stealth}]
+\node (u) at (0,0) {$\mathbf u$};
+\node[blk] (e1) at (6,0) {RSC 1};
+\node[blk,minimum width=30mm] (pi) at (3,-2) {interleaver $\pi$};
+\node[blk] (e2) at (6,-2) {RSC 2};
+\node (xs) at (9,0.9) {$\mathbf x^{s}=\mathbf u$};
+\node (x1) at (9,0) {$\mathbf x^{p1}$};
+\node (x2) at (9,-2) {$\mathbf x^{p2}$};
+\fill (1.2,0) circle (1.2pt);
+\draw (u) -- (1.2,0);
+\draw[->] (1.2,0) -- (e1);
+\draw[->] (1.2,0) |- (pi);
+\draw[->] (pi) -- (e2);
+\draw[->] (e1) -- (x1);
+\draw[->] (e2) -- (x2);
+\draw[->] (1.2,0) -- (1.2,0.9) -- (xs);
+\end{tikzpicture}
+\caption{A rate-$\tfrac13$ turbo encoder. The message goes out unchanged ($\mathbf x^s$), through RSC~1 ($\mathbf x^{p1}$), and, shuffled by $\pi$, through RSC~2 ($\mathbf x^{p2}$).}
+\label{fig:tb-encoder}
+\end{figure}
+
+Each block of $N$ message bits produces $N$ systematic bits and $N$ parity bits from each encoder: $3N$ coded bits, rate $R=\tfrac13$. (We do not terminate the trellises, which costs a little performance; real systems terminate or use tail-biting, Chapter~40.)
+
+\section{Extrinsic Information}
+\label{sec:tb-extrinsic}
+
+\paragraph{The problem.} Decoder 1 sees the systematic values and the first parity stream; decoder 2 sees the shuffled systematic values and the second parity stream. Each has \emph{different} evidence about each bit. They should exchange what they know.
+
+\paragraph{Derivation.} In~\eqref{eq:bj-app} the branch weight for stage $t$ is $\gamma_t=P(u_t)P(r^s_t\mid u_t)P(r^p_t\mid p_t)$. The first two factors depend on the branch only through $u_t$, so they come out of the sums over branches with the same input; only the parity factor and $\alpha,\beta$ remain inside. Taking the logarithm of the ratio of the two input values gives
+\begin{equation}
+  L_t=\underbrace{L^{a}_t}_{\text{prior}}+\underbrace{L^{ch}_t}_{\text{channel}}+\underbrace{L^{e}_t}_{\text{extrinsic}},
+  \label{eq:tb-decomp}
+\end{equation}
+with $L^{ch}_t=2y^s_t/\sigma^2$ for BPSK over AWGN (Chapter~\ref{ch:channel-models}). The extrinsic part $L^e_t$ is what $\alpha$, $\beta$ and the parity bit say about $u_t$, derived from the \emph{other} stages.
+
+\paragraph{The loop.}
+\begin{enumerate}
+    \item Decoder 1: prior $=0$ (first pass) or the extrinsic from decoder 2 (un-shuffled). Output $L^e_1$.
+    \item Decoder 2: prior $=\pi(L^e_1)$, shuffled to its order; output $L^e_2$.
+    \item Return $L^e_2$ to decoder 1 as its prior, and repeat.
+\end{enumerate}
+After the last iteration, decide on the total $L_t$ from~\eqref{eq:tb-decomp}.
+
+\begin{commonmistake}
+\textbf{Passing the total $L$, not $L^e$.} The total contains the channel value $L^{ch}_t$, which decoder 2 also receives (shuffled). If decoder 1 handed over the total, decoder 2 would count the same channel observation twice, and the decoders would reinforce one another's mistakes. Subtracting prior and channel before passing the message is what keeps the evidence independent.
+\end{commonmistake}
+
+\section{A Block of Twelve Bits, by Hand and by Lab}
+\label{sec:tb-example}
+
+The lab encodes the message $010000011010$ with the interleaver $[1,5,6,10,7,11,2,3,0,9,4,8]$, at $E_b/N_0=1$ dB. For rate $\tfrac13$, $\sigma^2=1/(2R\,E_b/N_0)=1/(2\cdot\tfrac13\cdot1.2589)=1.19$. The hard decisions on the systematic channel LLRs are $000000111110$, against the message $010000011010$: positions $1$, $6$ and $9$ (counting from $0$) are wrong, three errors in all. After the iterations:
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+stage & bit errors\\\midrule
+channel hard decision & $3$\\
+after iteration 1 & $4$\\
+after iteration 2 & $1$\\
+after iterations 3 and 4 & $1$ (position $9$)\\\bottomrule
+\end{tabular}
+\end{center}
+After one iteration the hard decisions are still poor ($4$ errors), because the decoders have only just begun to exchange opinions; from iteration $2$ on, all bits are right except one. The lab's LLR table after iteration $4$ (positive means bit $0$):
+\begin{center}
+\small
+\begin{tabular}{lrrrrrrrrrrrr}
+\toprule
+position & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ & $11$\\\midrule
+$L^{ch}$ & $+1.7$ & $+0.7$ & $+1.3$ & $+3.6$ & $+2.9$ & $+2.5$ & $-2.8$ & $-3.5$ & $-4.9$ & $-1.1$ & $-0.6$ & $+2.8$\\
+$L^e_1$ & $+1.5$ & $-0.3$ & $+1.8$ & $+1.0$ & $+0.9$ & $+1.4$ & $+1.3$ & $-0.3$ & $-0.4$ & $+0.2$ & $+1.0$ & $-0.8$\\
+$L^e_2$ & $+0.4$ & $-4.8$ & $-0.9$ & $+0.6$ & $+0.7$ & $-0.6$ & $+3.3$ & $+0.3$ & $-0.1$ & $-1.5$ & $-1.2$ & $-0.2$\\
+$L$ & $+3.6$ & $-4.4$ & $+2.2$ & $+5.2$ & $+4.5$ & $+3.3$ & $+1.8$ & $-3.6$ & $-5.4$ & $-2.4$ & $-0.9$ & $+1.8$\\\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Reading the table.} At position $1$ the channel said $+0.7$ (wrong, weakly), but $L^e_2=-4.8$ overrides it and the total is $-4.4$, bit $1$: correct. At position $6$ the channel said $-2.8$ (wrong), the extrinsics $+1.3$ and $+3.3$ outvote it: total $+1.8$, bit $0$: correct. At position $9$ the channel ($-1.1$) is wrong and $L^e_1=+0.2$ is not enough to rescue it, and $L^e_2=-1.5$ even agrees with the channel: total $-2.4$, so bit $1$ whereas the message has $0$: one error remains. A block this short ($N=12$) gives the shuffle little room to help.
+
+\begin{sanitycheck}
+Check~\eqref{eq:tb-decomp} at position $0$: $1.7+1.5+0.4=3.6$ \emph{(agrees with the lab)}; at position $9$: $-1.1+0.2-1.5=-2.4$ \emph{(agrees)}. At the first iteration decoder 1 has no prior, so $L=L^{ch}+L^e_1$; that is the $\alpha,\beta$ formula of Chapter~\ref{ch:bcjr-algorithm} with prior $0$.
+\end{sanitycheck}
+
+\section{Performance}
+\label{sec:tb-perf}
+
+The lab uses $N=400$, $100$ blocks per point, rate $\tfrac13$, and up to $8$ iterations.
+\begin{center}
+\begin{tabular}{cccccc}
+\toprule
+$E_b/N_0$ (dB) & uncoded & iter.\ 1 & iter.\ 2 & iter.\ 4 & iter.\ 8\\\midrule
+$0.0$ & $0.0786$ & $0.12885$ & $0.09932$ & $0.07942$ & $0.07143$\\
+$0.5$ & $0.0671$ & $0.09190$ & $0.05178$ & $0.02630$ & $0.01833$\\
+$1.0$ & $0.0563$ & $0.05992$ & $0.01795$ & $0.00350$ & $0.00170$\\
+$1.5$ & $0.0464$ & $0.03695$ & $0.00528$ & $0.00070$ & $0.00032$\\
+$2.0$ & $0.0375$ & $0.01540$ & $0.00153$ & $0.00003$ & $0.00000$\\\bottomrule
+\end{tabular}
+\end{center}
+At $1$ dB, eight iterations give $0.0017$ against $0.0563$ for uncoded transmission, a factor $33$. At $0$ dB the code barely helps ($0.0714$ against $0.0786$): below a certain signal-to-noise ratio the iterations do not converge to anything useful, and above it the error rate falls steeply (the ``waterfall''). Why that threshold exists is the subject of density-evolution analysis for LDPC codes (Chapters~31 and~32; a later volume goes further).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=0.85\textwidth,height=6.5cm,xlabel={$E_b/N_0$ (dB)},ylabel={bit error rate},xmin=0,xmax=2,ymin=1e-5,ymax=0.3,grid=both,grid style={gray!25},legend style={font=\scriptsize,at={(0.03,0.03)},anchor=south west}]
+\addplot[thick,black,mark=o] coordinates {(0,0.0786) (0.5,0.0671) (1,0.0563) (1.5,0.0464) (2,0.0375)};
+\addplot[thick,blue!60,mark=*] coordinates {(0,0.12885) (0.5,0.09190) (1,0.05992) (1.5,0.03695) (2,0.01540)};
+\addplot[thick,orange!85!black,mark=square*] coordinates {(0,0.09932) (0.5,0.05178) (1,0.01795) (1.5,0.00528) (2,0.00153)};
+\addplot[thick,red!70!black,mark=triangle*] coordinates {(0,0.07942) (0.5,0.02630) (1,0.00350) (1.5,0.00070) (2,0.00003)};
+\addplot[thick,green!50!black,mark=diamond*] coordinates {(0,0.07143) (0.5,0.01833) (1,0.00170) (1.5,0.00032)};
+\legend{uncoded,iteration 1,iteration 2,iteration 4,iteration 8}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{BER of the rate-$\tfrac13$ turbo code ($N=400$) after $1,2,4,8$ iterations, against uncoded BPSK. The point for iteration $8$ at $2$ dB is zero errors in the run and is not shown.}
+\label{fig:tb-ber}
+\end{figure}
+
+\begin{keyresult}
+\textbf{Turbo code.} Two RSC encoders, the second fed with a shuffled copy of the message; rate $\tfrac13$ with systematic bits and two parity streams. Decoding: two BCJR decoders exchange extrinsic LLRs $L^e=L-L^{a}-L^{ch}$ through $\pi$ and $\pi^{-1}$, then decide on the total $L$. Most of the gain appears in the first $4$ iterations.
+\end{keyresult}
+
+\begin{intuition}
+Two detectives with different clues each report only what they found out \emph{beyond} what the witness (the channel) already told both of them. If each repeated the witness's statement as their own finding, the pair would be sure of what the witness only suspected.
+\end{intuition}
+
+\begin{chemlens}
+Iterative decoding resembles repeated extraction rounds between two solvents, each round enriching the product. Where the analogy fails: nothing is conserved here, and the loop can also converge to a wrong answer or to nothing useful (at $0$ dB in the table), because the messages feed back on their own earlier output through cycles in the graph.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Turbo codes were used in third- and fourth-generation mobile data channels and in deep-space and satellite standards (Chapter~40). The fifth-generation data channel moved to LDPC codes, and control channels to polar codes, but turbo decoding remains the model example of iterative soft decoding.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:tb-lab}
+
+\lstinputlisting[caption={Rate-$\tfrac13$ turbo code: two RSC encoders, random interleaver, log-MAP decoders; the $N=12$ trace and a BER-versus-iteration run.},label={lst:tb-lab}]{code/ch30_turbo.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+RSC encoder: a_t = u_t + s1 + s2, parity p_t = a_t + s2, next state (a_t, s1)   [feedback 7, feedforward 5 octal]
+impulse response (u = 1 0 0 0 0 0 0 0), parity: 11101101 -- never ends: recursive
+interleaver for N = 12: [1, 5, 6, 10, 7, 11, 2, 3, 0, 9, 4, 8]
+message  : 010000011010
+hard decision on the systematic channel LLR alone: 000000111110
+after iteration 1: 010001111100   bit errors 4
+after iteration 2: 010000011110   bit errors 1
+after iteration 3: 010000011110   bit errors 1
+after iteration 4: 010000011110   bit errors 1
+LLRs after iteration 4 (positive = bit 0):
+  channel :   +1.7   +0.7   +1.3   +3.6   +2.9   +2.5   -2.8   -3.5   -4.9   -1.1   -0.6   +2.8
+  extrinsic from decoder 1:   +1.5   -0.3   +1.8   +1.0   +0.9   +1.4   +1.3   -0.3   -0.4   +0.2   +1.0   -0.8
+  extrinsic from decoder 2:   +0.4   -4.8   -0.9   +0.6   +0.7   -0.6   +3.3   +0.3   -0.1   -1.5   -1.2   -0.2
+  total   :   +3.6   -4.4   +2.2   +5.2   +4.5   +3.3   +1.8   -3.6   -5.4   -2.4   -0.9   +1.8
+simulation: N = 400, 100 blocks per point, rate 1/3, 8 iterations (seed 3030)
+Eb/N0  uncoded    iter 1    iter 2    iter 4    iter 8
+ 0.0   0.0786   0.12885   0.09932   0.07942   0.07143
+ 0.5   0.0671   0.09190   0.05178   0.02630   0.01833
+ 1.0   0.0563   0.05992   0.01795   0.00350   0.00170
+ 1.5   0.0464   0.03695   0.00528   0.00070   0.00032
+ 2.0   0.0375   0.01540   0.00153   0.00003   0.00000
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item RSC encoder: a single $1$ gives infinite parity ($11101101\ldots$), which is why the shuffle changes a lot.
+    \item Parallel concatenation: $N$ systematic $+$ $N$ parity $+$ $N$ parity, rate $\tfrac13$.
+    \item $L=L^{a}+L^{ch}+L^{e}$; pass only $L^e$.
+    \item First iterations help most; below a threshold SNR the iterations bring little.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] What is the rate of the turbo encoder of Figure~\ref{fig:tb-encoder} for $N=1000$, without termination?
+
+\exercise[Calculation] Compute the first four parity bits of the RSC encoder for input $1000$.
+
+\exercise[Calculation] In the lab table, check that $L=L^{ch}+L^e_1+L^e_2$ at positions $2$ and $6$.
+
+\exercise[Calculation] Which positions are wrong in the final decision, and what are $L^{ch}$ and $L$ there?
+
+\exercise[Calculation] Compute $\sigma^2$ for rate $\tfrac13$ at $E_b/N_0=1$ dB.
+
+\exercise[Calculation] By what factor does eight-iteration decoding reduce the BER at $1$ dB below the uncoded value?
+
+\exercise[Concept] Why is only extrinsic information passed?
+
+\exercise[Concept] Why is a (pseudo-)random interleaver used rather than the identity?
+
+\exercise[Concept] Why does the code give almost no gain at $0$ dB?
+
+\exercise[Lab] In the simulation, after how many iterations does the BER at $1$ dB first fall below $0.01$ (among $1,2,4,8$)?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{30.1:} $1000$ systematic $+1000+1000$ parity $=3000$ bits: $R=1000/3000=\tfrac13$.
+
+\textbf{30.2:} $1,1,1,0$ (steps $1$ to $4$ of Section~\ref{sec:tb-rsc}).
+
+\textbf{30.3:} Position $2$: $1.3+1.8-0.9=2.2$. Position $6$: $-2.8+1.3+3.3=1.8$. Both agree with the table.
+
+\textbf{30.4:} Only position $9$: $L^{ch}=-1.1$, $L=-2.4$; both say bit $1$, the message bit is $0$.
+
+\textbf{30.5:} $E_b/N_0=10^{0.1}=1.2589$; $\sigma^2=1/(2\cdot\tfrac13\cdot1.2589)=1/0.8393=1.19$.
+
+\textbf{30.6:} $0.0563/0.00170=33.1$.
+
+\textbf{30.7:} Because the total includes $L^{ch}$ (and the prior), which the next decoder already has; passing it would count the same evidence twice.
+
+\textbf{30.8:} With the identity, both encoders would see the same message and the two parity streams would fail on the same patterns; the shuffle makes error patterns that are bad for one decoder unlikely to be bad for the other.
+
+\textbf{30.9:} Below the iteration threshold the messages exchanged are too weak to improve each other; the extrinsic values do not grow with the iterations.
+
+\textbf{30.10:} After iteration $2$ it is $0.01795$ (above $0.01$), after iteration $4$ it is $0.00350$: so after $4$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Turbo codes were introduced by Berrou, Glavieux and Thitimajshima (1993); the reference is not in the bibliography yet. Textbook treatments are in \citet{lincostello2004} and \citet{mackay2003}. Chapter~31 introduces a different family with the same iterative decoding idea.

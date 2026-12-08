@@ -1,0 +1,217 @@
+\chapter{LDPC Codes}
+\label{ch:ldpc-codes}
+
+\begin{prerequisites}
+Chapter~\ref{ch:generator-and-parity-check-matrices} (parity-check matrix, syndrome), Chapter~\ref{ch:syndrome-decoding}, and Chapter~\ref{ch:linear-block-codes} (minimum distance).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Define a low-density parity-check (LDPC) code and its Tanner graph.
+    \item Read the parameters $(w_c,w_r)$, the design rate and the true rate from $H$.
+    \item Explain why short cycles hurt and why sparsity makes decoding cheap.
+    \item Construct a small LDPC code and find its minimum distance by hand.
+    \item Run the bit-flipping decoder and say where it fails.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: A Code Defined by Its Checks}
+\label{sec:lp-motivation}
+
+\paragraph{The problem it solves.} Syndrome decoding of a general linear code needs a table of $2^{n-k}$ entries. Turbo codes avoided that by short trellises; Gallager (1962) took another path: choose a parity-check matrix $H$ with \emph{very few ones}. Each check involves only a handful of bits, and each bit is in only a few checks, so a decoder can work with local rules. The method was largely forgotten for three decades and revived in the late 1990s (the reference is not in our bibliography yet).
+
+\paragraph{Terms.} A matrix is \emph{sparse} if most entries are $0$. An LDPC code is the set of $\mathbf x$ with $H\mathbf x^{\mathsf T}=\mathbf 0$ over $\mathbb F_2$ for sparse $H$. The \emph{column weight} $w_c$ is the number of ones in a column of $H$, the \emph{row weight} $w_r$ the number in a row. A code is \emph{regular} if all columns have the same $w_c$ and all rows the same $w_r$.
+
+\section{The Tanner Graph}
+\label{sec:lp-tanner}
+
+Draw one \emph{variable node} (circle) for every code bit and one \emph{check node} (square) for every row of $H$, and join variable $j$ to check $i$ if $H_{ij}=1$. This bipartite picture is the \emph{Tanner graph}. A word is a codeword exactly when every check node sees an even number of ones among its neighbours.
+
+\paragraph{A tiny code, from the complete graph $K_5$.} Take five points and all $10$ lines between them. Make each \emph{line} a code bit (the lab numbers them $0$ to $9$: $01,02,03,04,12,13,14,23,24,34$) and each \emph{point} a check: the check at a point requires an even number of ones among the four lines meeting there. Then
+\begin{center}
+\begin{tabular}{cl}
+\toprule
+check & bits\\\midrule
+$0$ & $0,1,2,3$\\
+$1$ & $0,4,5,6$\\
+$2$ & $1,4,7,8$\\
+$3$ & $2,5,7,9$\\
+$4$ & $3,6,8,9$\\\bottomrule
+\end{tabular}
+\end{center}
+Every bit lies in exactly two checks ($w_c=2$) and every check has four bits ($w_r=4$).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[var/.style={circle,draw,minimum size=5mm,inner sep=0pt,font=\scriptsize},chk/.style={rectangle,draw,fill=gray!15,minimum size=5.5mm,inner sep=0pt,font=\scriptsize}]
+\foreach \i in {0,...,9}{\node[var] (v\i) at (1.25*\i,0) {$\i$};}
+\foreach \i in {0,...,4}{\node[chk] (c\i) at (2.5*\i+1.25,2.6) {$c_\i$};}
+\foreach \c/\v in {0/0,0/1,0/2,0/3,1/0,1/4,1/5,1/6,2/1,2/4,2/7,2/8,3/2,3/5,3/7,3/9,4/3,4/6,4/8,4/9}{\draw[gray!70] (c\c) -- (v\v);}
+\end{tikzpicture}
+\caption{Tanner graph of the $K_5$ code: $10$ variable nodes (circles, one per line of $K_5$) and $5$ check nodes (squares, one per point). Each variable node has degree $2$ and each check node degree $4$.}
+\label{fig:lp-tanner}
+\end{figure}
+
+\paragraph{Rate.} There are $5$ checks, so the \emph{design rate} is $1-5/10=0.5$. But every bit is in exactly two checks, so adding all five rows of $H$ gives the zero row: the rows are dependent and the rank is $4$, not $5$ (lab). The true dimension is $k=10-4=6$ and the true rate is $0.60$, with $2^6=64$ codewords (the lab lists all of them).
+
+\section{Minimum Distance by Hand}
+\label{sec:lp-dmin}
+
+A codeword is a set of lines of $K_5$ such that each point meets an even number of them: a \emph{closed circuit} (each point used $0$ or $2$ times, or $4$). The shortest is a triangle, three lines: for example the lines $01,02,12$ (bits $0,1,4$) meet points $0,1,2$ twice each and points $3,4$ not at all. So $d_{\min}=3$, and the lab confirms the weight distribution:
+\begin{center}
+\begin{tabular}{c|ccccccc}
+\toprule
+weight & $0$ & $3$ & $4$ & $5$ & $6$ & $7$ & $10$\\\midrule
+number of codewords & $1$ & $10$ & $15$ & $12$ & $15$ & $10$ & $1$\\\bottomrule
+\end{tabular}
+\end{center}
+The sum is $1+10+15+12+15+10+1=64$ \emph{(agrees with $2^k$)}; the $10$ triangles are the $\binom53=10$ ways to choose three points.
+
+\section{Bit-Flipping Decoding}
+\label{sec:lp-bitflip}
+
+On a binary symmetric channel, a simple decoder uses the syndrome only:
+\begin{enumerate}
+    \item Compute which checks are violated.
+    \item For every bit, find the fraction of its checks that are violated.
+    \item Flip the bits with the largest fraction (if it is above zero).
+    \item Repeat until no check is violated or a round limit is reached.
+\end{enumerate}
+
+\paragraph{The $K_5$ code.} A single error on bit $4$ (line $12$) violates exactly checks $1$ and $2$, the two checks that contain it. Every bit has a different pair of checks, so the pair identifies the bit: all $10$ single errors are corrected (lab: $10$ of $10$). Two errors are another matter: errors on bits $0$ and $1$ violate checks $1$ and $2$ only (check $0$ contains both and sees two ones), the same syndrome as a single error on bit $4$. The decoder flips bit $4$ and the result differs from the transmitted word by $\{0,1,4\}$, a triangle. It lands on a different codeword. This is no failure of the decoder: with $d_{\min}=3$ two errors cannot be corrected by any decoder in all cases, and the lab shows $0$ of $45$ pairs corrected.
+
+\paragraph{A Gallager $(3,6)$ code with $n=96$.} Take $48$ checks in three blocks of $16$; the first block's row $i$ has ones in columns $6i,\dots,6i+5$; the other two blocks are random column permutations of the first. Every column has $w_c=3$ ones and every row $w_r=6$. The edge count is $96\cdot3=288=48\cdot6$, the density of $H$ is $6/96=0.0625$. The design rate is $1-w_c/w_r=\tfrac12$; as in the $K_5$ example, the rows are dependent (the rank is $46$, not $48$), so $k=50$ and the true rate is $50/96=0.5208$. The graph has $32$ cycles of length $4$.
+
+On a BSC with the all-zero codeword (the code is linear, so this loses nothing), $400$ frames, at most $50$ rounds:
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+crossover $p$ & frames decoded & mean rounds\\\midrule
+$0.01$ & $397/400$ & $1.06$\\
+$0.02$ & $382/400$ & $3.13$\\
+$0.03$ & $347/400$ & $7.73$\\
+$0.05$ & $217/400$ & $23.71$\\\bottomrule
+\end{tabular}
+\end{center}
+At $p=0.05$ the block has $4.8$ errors on average and the decoder succeeds only $54\%$ of the time. A decoder that uses the actual received voltages instead of hard decisions does much better; that is the subject of Chapter~32.
+
+\begin{sanitycheck}
+The sums are consistent: $96\cdot3=288$ edges seen from the variable side, and $48\cdot6=288$ edges seen from the check side. If these differed, no such graph would exist. For the $K_5$ code: $10\cdot2=20=5\cdot4$.
+\end{sanitycheck}
+
+\paragraph{Why short cycles hurt.} A cycle of length $4$ means two bits share two checks. Then the two checks give the same information about those bits and the evidence in a decoder is counted twice. The $K_5$ graph has no $4$-cycles (lab); the random $(3,6)$ code of $n=96$ has $32$. Larger codes can avoid them or keep them rare.
+
+\paragraph{Why sparsity matters.} A check involving $w_r$ bits costs about $w_r$ operations per iteration, and there are $nw_c/w_r$ checks, so one round costs about $nw_c$ operations: proportional to $n$, whatever the code rate. Good LDPC codes with long blocks and carefully chosen (irregular) degrees are reported to approach capacity within a few hundredths of a decibel; this is quoted without proof and relies on density evolution, which a later volume goes further into.
+
+\begin{keyresult}
+\textbf{LDPC code.} $\{\mathbf x: H\mathbf x^{\mathsf T}=\mathbf 0\}$ with $H$ sparse; Tanner graph with $w_c$ checks per bit and $w_r$ bits per check; design rate $1-w_c/w_r$, true rate $\ge$ design rate. Decoding cost per round is proportional to the number of edges.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Taking the design rate as the rate.} If the rows of $H$ are dependent, the number of independent checks is smaller, and the true rate is higher ($0.60$ against $0.50$ for $K_5$; $0.5208$ against $0.50$ for the $(3,6)$ code). Always compute the rank.
+\end{commonmistake}
+
+\begin{intuition}
+A committee in which every member checks only four of the facts and every fact is checked by only two members is easy to run: no one needs the whole story. Errors show up as members who disagree, and the facts they share point at the culprit.
+\end{intuition}
+
+\begin{chemlens}
+A parity check resembles a mass-balance test on a small part of a reaction network: it does not say which species is wrong, only that the books around this node do not balance. Where the analogy fails: balances here are over $\mathbb F_2$ (even or odd), and two wrong entries can cancel in the same check without being noticed.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} LDPC codes are used in Wi-Fi, digital satellite broadcasting, optical and wired links, and in the data channel of fifth-generation mobile systems (Chapter~40). Practical designs use structured $H$ built from small permutation blocks so that hardware can process many edges in parallel.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:lp-lab}
+
+\lstinputlisting[caption={The $K_5$ LDPC code (weights, minimum distance, bit flipping) and a Gallager $(3,6)$ code with $n=96$.},label={lst:lp-lab}]{code/ch31_ldpc.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+edges of K5 (variable nodes) : 0:01 1:02 2:03 3:04 4:12 5:13 6:14 7:23 8:24 9:34
+check = vertex; each check joins the 4 edges at that vertex:
+  check 0: variables [0, 1, 2, 3]
+  check 1: variables [0, 4, 5, 6]
+  check 2: variables [1, 4, 7, 8]
+  check 3: variables [2, 5, 7, 9]
+  check 4: variables [3, 6, 8, 9]
+column weights: {2}  row weights: {4}  4-cycles in the Tanner graph: 0
+rank of H over GF(2): 4  ->  (n, k) = (10, 6), rate 0.60, density 0.40
+codewords: 64  (2^k = 64 )
+weight distribution: {0: 1, 3: 10, 4: 15, 5: 12, 6: 15, 7: 10, 10: 1}
+a weight-3 codeword (a triangle): [(0, 1), (0, 2), (1, 2)]
+bit-flipping on the K5 code (flip the bits with the largest share of failing checks, 20 rounds max)
+  all-zero codeword, one error: corrected 10 of 10
+  all-zero codeword, two errors: corrected 0 of 45
+Gallager (3,6) code, n = 96: 48 checks, rank 46, k = 50, design rate 0.50, true rate 0.5208
+  4-cycles in the Tanner graph: 32  edges: 288  density of H: 0.0625
+bit-flipping decoding of the n = 96 code on a BSC (all-zero codeword, 400 frames, 50 rounds max)
+   p    frames decoded    mean rounds
+  0.01       397 / 400        1.06
+  0.02       382 / 400        3.13
+  0.03       347 / 400        7.73
+  0.05       217 / 400       23.71
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item LDPC: sparse $H$; Tanner graph with variable and check nodes.
+    \item Regular $(w_c,w_r)$ code: design rate $1-w_c/w_r$; compute the rank for the true rate.
+    \item $K_5$ code: $(10,6)$, $d_{\min}=3$, $64$ codewords; the triangles are the weight-$3$ words.
+    \item Bit flipping uses only hard decisions; it corrects what the distance allows and often less.
+    \item Cost per round is proportional to the number of edges.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] How many edges does the Tanner graph of the $K_5$ code have?
+
+\exercise[Calculation] Which checks fail if only bit $4$ is in error? If only bit $9$ is?
+
+\exercise[Calculation] Explain why errors on bits $0$ and $1$ give the same syndrome as an error on bit $4$.
+
+\exercise[Calculation] Find the design rate and true rate of the $K_5$ code.
+
+\exercise[Calculation] For a regular $(3,6)$ code with $n=96$, how many checks and edges are there?
+
+\exercise[Calculation] Check that the weight distribution of the $K_5$ code sums to $64$.
+
+\exercise[Concept] Why must $n\,w_c=m\,w_r$ for a regular code with $m$ checks?
+
+\exercise[Concept] Why are $4$-cycles harmful?
+
+\exercise[Concept] Why does the decoder fail on two errors for the $K_5$ code, whatever the decoder?
+
+\exercise[Lab] At $p=0.03$, what fraction of frames does bit flipping decode, and with how many rounds on average?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{31.1:} $10\cdot2=20$ (equally $5\cdot4=20$).
+
+\textbf{31.2:} Bit $4$ is in checks $1$ and $2$. Bit $9$ is in checks $3$ and $4$.
+
+\textbf{31.3:} Bit $0$ is in checks $0,1$; bit $1$ in checks $0,2$. Check $0$ sees two errors, so it passes; checks $1$ and $2$ each see one and fail: syndrome pattern $\{1,2\}$, which is also bit $4$'s pair.
+
+\textbf{31.4:} Design rate $1-5/10=0.5$. The rank of $H$ is $4$, so $k=6$ and the rate is $0.6$.
+
+\textbf{31.5:} $m=96\cdot3/6=48$ checks; edges $=288$.
+
+\textbf{31.6:} $1+10+15+12+15+10+1=64$.
+
+\textbf{31.7:} Counting edges from the variable side gives $n\,w_c$, from the check side $m\,w_r$; they are the same edges.
+
+\textbf{31.8:} Two bits sharing two checks send the same evidence along two routes, so an iterative decoder counts it twice.
+
+\textbf{31.9:} If bits $0$ and $1$ are in error, the received word differs from the codeword $c+\{0,1,4\}$ in only one position (bit $4$), but from the sent codeword in two. The received word is nearer to the wrong codeword, so no decoder can be right in every such case.
+
+\textbf{31.10:} $347/400=86.8\%$, mean $7.73$ rounds.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Gallager's thesis and paper (1962) introduced LDPC codes; the reference is not in the bibliography yet. A readable account is in \citet{mackay2003}, which treats the Tanner graph and decoding in detail, and in \citet{lincostello2004}. Chapter~32 describes the soft decoder that uses the same graph.
