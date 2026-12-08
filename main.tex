@@ -1,14 +1,44 @@
-\documentclass{article}
-\usepackage{graphicx} % Required for inserting images
+\documentclass[11pt,a4paper,twoside,openright]{book}
 
-\title{DC Vol 5}
-\author{Kumar S}
-\date{December 2026}
+% =====================================================================
+% Digital Communication: From First Principles to 6G
+% Volume 5: Information Theory and Error-Control Coding
+%
+% Overleaf: main document is main.tex (compiler: pdfLaTeX).
+% Locally:  latexmk -pdf main.tex     (or: make)
+% Chapter list: chapters/chapters.tex
+% Packages, boxes, notation macros: preamble.tex
+% =====================================================================
+
+% ---- Volume settings (must come before the preamble) ----
+\newcommand{\dcvolnum}{5}
+\newcommand{\dcvoltitle}{Information Theory and Error-Control Coding}
+\newcommand{\dcvolsubtitle}{}
+
+\input{preamble}
 
 \begin{document}
 
-\maketitle
+\frontmatter
+\input{frontmatter/titlepage}
+\input{frontmatter/preface}
+\input{frontmatter/notation}
+\tableofcontents
+\listoffigures
+\listoftables
 
-\section{Introduction}
+\mainmatter
+\input{chapters/chapters}
+
+\backmatter
+% Appendices: add files under appendices/ and \input them here.
+
+% ---- References ----
+\renewcommand{\bibsection}{%
+  \chapter*{References}%
+  \addcontentsline{toc}{chapter}{References}%
+  \markboth{References}{References}}
+\bibliographystyle{plainnat}
+\bibliography{references/references}
 
 \end{document}

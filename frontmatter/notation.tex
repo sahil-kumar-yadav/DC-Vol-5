@@ -1,0 +1,101 @@
+\chapter*{Notation Register}
+\addcontentsline{toc}{chapter}{Notation Register}
+\markboth{Notation Register}{Notation Register}
+
+A symbol keeps one meaning throughout the book. The macros are defined in
+the shared preamble file; new symbols are added there and in this table
+when they first appear. ``Vol.\,1, Ch.\,3'' means Volume~1, Chapter~3.
+
+\begingroup\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth} >{\raggedright\arraybackslash}p{0.5\textwidth} >{\raggedright\arraybackslash}p{0.17\textwidth}@{}}
+\toprule
+Symbol & Meaning & First used \\
+\midrule
+\endhead
+$X, Y$ & random variables (message source, received observation) & Vol.\,1, Ch.\,3 \\
+$x_i$ & the $i$-th possible outcome (symbol) of $X$ & Vol.\,1, Ch.\,3 \\
+$p, p_i$ & probability of an outcome, $\Prob(X=x_i)$ & Vol.\,1, Ch.\,3 \\
+$\Info(x)$ & self-information of outcome $x$, in bits & Vol.\,1, Ch.\,3 \\
+$\Ent(X)$ & entropy of $X$, in bits per symbol & Vol.\,1, Ch.\,3 \\
+$\Alphabet$ & alphabet (set of symbols) & Vol.\,1, Ch.\,4 \\
+$M$ & number of possible messages or symbols (alphabet size $|\Alphabet|$) & Vol.\,1, Ch.\,3 \\
+$k$ & bits per symbol, $k=\log_2 M$ & Vol.\,1, Ch.\,4 \\
+$T_{\mathrm{b}}$ & bit period, in s & Vol.\,1, Ch.\,4 \\
+$x(t)$ & a signal as a function of time & Vol.\,1, Ch.\,4 \\
+$n$ & number of bits or digits in a string & Vol.\,1, Ch.\,5 \\
+$b$ & base of a number system; $d_i$ its digits & Vol.\,1, Ch.\,6 \\
+$\Rb$ & bit rate, in bit/s & Vol.\,1, Ch.\,1 \\
+$\Rs$ & symbol rate, in symbols/s (baud) & Vol.\,1, Ch.\,1 \\
+$\Prob,\ \Expect$ & probability and expectation operators & Vol.\,1, Ch.\,3 \\
+$\log_2,\ \ln$ & logarithm to base 2, natural logarithm & Vol.\,1, Ch.\,3 \\
+$\oplus,\ \wedge,\ \vee$ & XOR (addition modulo 2), AND, OR & Vol.\,1, Ch.\,8 \\
+$U(x),\ v$ & unsigned and two's-complement values of a bit pattern & Vol.\,1, Ch.\,9 \\
+$W,\ H,\ b,\ F$ & image width and height, bits per pixel or sample, frames per second & Vol.\,1, Ch.\,11--12 \\
+$f_{\mathrm{s}},\ T_{\mathrm{s}}$ & sampling rate and sampling interval & Vol.\,1, Ch.\,12 \\
+$\Delta$ & quantiser step size & Vol.\,1, Ch.\,13 \\
+$A,\ f,\ T,\ \varphi,\ \omega$ & amplitude, frequency, period, phase, angular frequency $2\pi f$ & Vol.\,1, Ch.\,14 \\
+$c,\ \lambda$ & speed of light, wavelength; $c=f\lambda$ & Vol.\,1, Ch.\,15 \\
+dB, dBm & decibel; decibels relative to $1$~mW & Vol.\,1, Ch.\,14 \\
+$f(x),\ f^{-1}$ & a function of $x$; its inverse function & Vol.\,2, Ch.\,4 \\
+$\sum$ & sum of a list of terms, $\sum_{k=1}^{n}a_{k}$ & Vol.\,2, Ch.\,3 \\
+$\bmod$ & remainder after division; $a \bmod n$ & Vol.\,2, Ch.\,2 \\
+$\eta$ & efficiency, useful fraction of the total & Vol.\,2, Ch.\,2 \\
+$\Delta_{q}$ & discriminant $b^{2}-4ac$ of a quadratic equation & Vol.\,2, Ch.\,3 \\
+$e,\ \exp(x)$ & base of natural logarithms, $2.71828\ldots$; $\exp(x)=e^{x}$ & Vol.\,2, Ch.\,5 \\
+$\log_{10}$ & common logarithm (used for decibels) & Vol.\,2, Ch.\,5 \\
+$G_{\mathrm{dB}},\ P_{\mathrm{dBm}}$ & gain in decibels; power in dBm & Vol.\,2, Ch.\,5 \\
+$k_{\mathrm{B}}$ & Boltzmann's constant, $1.380649\times 10^{-23}$ J/K & Vol.\,2, Ch.\,5 \\
+$\mathbf{a},\ |\mathbf{a}|,\ \hat{\mathbf{u}}$ & vector (bold), its magnitude, a unit vector & Vol.\,2, Ch.\,7 \\
+$\mathbf{a}\cdot\mathbf{b},\ \mathbf{a}\times\mathbf{b}$ & dot product (a number), cross product (a vector) & Vol.\,2, Ch.\,7 \\
+$d_{H}$ & Hamming distance, number of positions where two patterns differ & Vol.\,2, Ch.\,7 \\
+$r,\theta$ & polar coordinates; $(R,\theta,\phi)$ spherical with $\theta$ from the $z$ axis & Vol.\,2, Ch.\,7 \\
+$\operatorname{atan2}(y,x)$ & angle of the point $(x,y)$ in the correct quadrant & Vol.\,2, Ch.\,6 \\
+$j$ & imaginary unit, $j^{2}=-1$ & Vol.\,2, Ch.\,8 \\
+$z^{*},\ |z|,\ \arg z$ & complex conjugate, magnitude, angle (phase) & Vol.\,2, Ch.\,8 \\
+$\operatorname{Re},\ \operatorname{Im}$ & real and imaginary part of a complex number & Vol.\,2, Ch.\,8 \\
+$e^{j\theta}$ & Euler's formula, $\cos\theta+j\sin\theta$; $P=Ae^{j\varphi}$ is a phasor & Vol.\,2, Ch.\,9 \\
+$\displaystyle\lim_{h\to0}$ & limit as $h$ approaches zero & Vol.\,2, Ch.\,10 \\
+$\displaystyle\int_{a}^{b}f(x)\,dx$ & integral: area under $f$ from $a$ to $b$ & Vol.\,2, Ch.\,10 \\
+$f'(x),\ \dfrac{df}{dx}$ & derivative of $f$ with respect to $x$ & Vol.\,2, Ch.\,11 \\
+$\tau$ & time constant, $\tau=RC$ for an RC circuit & Vol.\,2, Ch.\,13 \\
+$f_{c},\ H(j\omega)$ & cut-off frequency; frequency response of a filter & Vol.\,2, Ch.\,13 \\
+$\omega_{0},\ \zeta,\ Q$ & natural frequency, damping ratio, quality factor & Vol.\,2, Ch.\,13 \\
+$\mathbf{A},\ \mathbf{H},\ \mathbf{I}$ & matrices (bold capitals); channel matrix; identity matrix & Vol.\,2, Ch.\,14 \\
+$\mathbf{A}^{T},\ \mathbf{A}^{-1},\ \det\mathbf{A}$ & transpose, inverse, determinant & Vol.\,2, Ch.\,14 \\
+$\lambda,\ \mathbf{v}$ & eigenvalue and eigenvector, $\mathbf{A}\mathbf{v}=\lambda\mathbf{v}$ & Vol.\,2, Ch.\,15 \\
+$\sigma_{i}$ & singular values of a matrix (gains of the parallel channels) & Vol.\,2, Ch.\,15 \\
+$\Prob(A),\ \Prob(A\mid B)$ & probability of $A$; probability of $A$ given $B$ & Vol.\,2, Ch.\,16 \\
+$\binom{n}{k}$ & number of ways to choose $k$ of $n$ items & Vol.\,2, Ch.\,16 \\
+$P_X(x),\ f_X(x),\ F_X(x)$ & PMF, PDF and CDF of a random variable $X$ & Vol.\,2, Ch.\,17 \\
+$\Expect[X],\ \mu$ & expectation (mean) & Vol.\,2, Ch.\,18 \\
+$\mathrm{Var}[X],\ \sigma^{2},\ \sigma$ & variance and standard deviation & Vol.\,2, Ch.\,18 \\
+$\mathrm{Cov}[X,Y],\ \rho$ & covariance and correlation coefficient & Vol.\,2, Ch.\,18 \\
+$\mathcal N(\mu,\sigma^{2}),\ \varphi,\ \Phi$ & Gaussian distribution; standard density and CDF & Vol.\,2, Ch.\,19 \\
+$Q(x),\ \mathrm{erf},\ \mathrm{erfc}$ & Gaussian tail probability $\Prob(Z>x)$ (not the quality factor of Ch.\,13); error functions & Vol.\,2, Ch.\,19 \\
+$\varepsilon_{0},\ k_{\mathrm e}$ & permittivity of free space; Coulomb constant $1/(4\pi\varepsilon_0)$ & Vol.\,2, Ch.\,20 \\
+$q,\ E,\ \mathbf B$ & charge, electric field, magnetic field & Vol.\,2, Ch.\,20 \\
+$C,\ L$ & capacitance, inductance & Vol.\,2, Ch.\,20 \\
+$\mathbf F=q\mathbf v\times\mathbf B$ & magnetic force on a moving charge & Vol.\,2, Ch.\,20 \\
+$\mu_{0},\ \eta_{0},\ c$ & permeability of free space; impedance of free space $376.73\ \Omega$; speed of light & Vol.\,2, Ch.\,21--23 \\
+$\Phi_{E},\ \Phi_{B}$ & electric and magnetic flux & Vol.\,2, Ch.\,21--22 \\
+$\nabla\!\cdot,\ \nabla\times$ & divergence and curl (outflow and circulation per unit size) & Vol.\,2, Ch.\,22 \\
+$S$ & power density (power per unit area), W/m$^{2}$ & Vol.\,2, Ch.\,23 \\
+$T,\ f,\ \omega,\ \lambda,\ k$ & period, frequency, angular frequency, wavelength, wave number & Vol.\,2, Ch.\,24 \\
+$f_{d}$ & Doppler shift $vf/c$ & Vol.\,2, Ch.\,24 \\
+$D,\ G,\ A_{e}$ & directivity, gain, effective area of an antenna & Vol.\,2, Ch.\,25 \\
+$L,\ L_{\mathrm{dB}}$ & free-space path loss $(4\pi d/\lambda)^{2}$ and its value in dB & Vol.\,2, Ch.\,25 \\
+$F,\ \mathrm{NF},\ T_{e}$ & noise factor, noise figure (dB), equivalent noise temperature & Vol.\,2, Ch.\,26 \\
+$Z_{0},\ \Gamma,\ \mathrm{VSWR}$ & line impedance, reflection coefficient, standing-wave ratio & Vol.\,2, Ch.\,26 \\
+$i(x;y)$ & pointwise mutual information, $\log_2[p(x\mid y)/p(x)]$ & Vol.\,5, Ch.\,2 \\
+$\Hb(p)$ & binary entropy function, $-p\log_2p-(1-p)\log_2(1-p)$ & Vol.\,5, Ch.\,3 \\
+$p$ (channel) & crossover probability of a binary symmetric channel (BSC); $e$ is the erasure probability of a binary erasure channel (BEC) & Vol.\,5, Ch.\,1, 5 \\
+$R,\ \Pe,\ \ChanCap$ & code rate (message bits per channel use), error probability, channel capacity & Vol.\,5, Ch.\,1 \\
+$\Ent(X,Y)$ & joint entropy of $X$ and $Y$ & Vol.\,5, Ch.\,4 \\
+$\Ent(X\mid Y)$ & conditional entropy of $X$ given $Y$ (equivocation) & Vol.\,5, Ch.\,4 \\
+$\MI XY$ & mutual information, $\Ent(X)-\Ent(X\mid Y)$ & Vol.\,5, Ch.\,5 \\
+$\KL pq$ & relative entropy (divergence) of $p$ from $q$ & Vol.\,5, Ch.\,5 \\
+$\ell_i,\ \bar L$ & length of the $i$-th codeword (bits); average codeword length $\sum p_i\ell_i$ & Vol.\,5, Ch.\,6 \\
+$K$ & Kraft sum $\sum_i2^{-\ell_i}$ & Vol.\,5, Ch.\,6 \\
+\bottomrule
+\end{longtable}
+\endgroup

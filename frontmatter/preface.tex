@@ -1,0 +1,28 @@
+\chapter*{Preface to Volume 5}
+\addcontentsline{toc}{chapter}{Preface to Volume 5}
+\markboth{Preface}{Preface}
+
+Volume~1 of \textit{Digital Communication: From First Principles to 6G} defined information as surprise and measured it in bits. Volume~2 supplied the mathematics that was borrowed along the way: logarithms and decibels, probability, the Gaussian distribution, the $Q$ function and the bit error rate $\mathrm{BER}=Q(\sqrt{\mathrm{SNR}})$. This volume uses both. It asks two questions that every digital link must answer. How few bits are needed to describe a message? And how can a message cross a noisy channel and still arrive correct? The first question is answered by \emph{information theory}, the second by \emph{error-control coding}, and Claude Shannon showed in 1948 that the two answers fit together.
+
+\section*{Who this volume is for}
+You do not need to have studied engineering mathematics. Every idea is explained in plain language, introduced by the problem it solves, and tried on a tiny example that you can check by hand. A chemical engineer, a programmer or a curious beginner can start at Chapter~1. Where a result is too long to prove here, the text says plainly that it is \emph{quoted without proof} and gives the intuition and a numerical check instead. Where a later volume goes further, the text says so.
+
+\section*{How the volume is organised}
+\begin{description}
+  \item[Part I, Chapters 1--5] Measuring information: self-information, entropy, joint and conditional entropy, mutual information.
+  \item[Part II, Chapters 6--9] Source coding: how few bits a source needs, with Huffman, arithmetic and run-length coding.
+  \item[Part III, Chapters 10--13] Channels and capacity, and Shannon's noisy channel coding theorem.
+  \item[Part IV, Chapters 14--24] Block codes: distance, linear codes, matrices, syndromes, Hamming, cyclic, BCH and Reed-Solomon codes, and burst errors.
+  \item[Part V, Chapters 25--29] Convolutional codes and their decoders: trellis, Viterbi, sequential and BCJR.
+  \item[Part VI, Chapters 30--35] Capacity-approaching codes: turbo, LDPC and polar codes with their decoders.
+  \item[Part VII, Chapters 36--40] Codes in systems: concatenation, interleaving, HARQ, coding gain and error floors, and modern standards.
+\end{description}
+
+\section*{How each chapter is organised}
+Each chapter has the same shape as in the earlier volumes: prerequisites and learning objectives; for every topic the problem it solves, definitions of each new term, a derivation or worked construction with every algebra step shown, a plain-English interpretation with a tiny numerical example, sanity checks, and the key result in a box. Every algorithm is first walked through on a tiny instance, and every diagram is drawn as a real figure. Each chapter closes with a short Python lab (standard library only), a takeaway box, exercises, answers to selected exercises and further reading. Every number in the text comes from the lab output or from arithmetic that was checked by running it.
+
+\section*{The chemical-engineering lens}
+Process engineering offers pictures for information: entropy as the minimum ``material'' that a stream needs, capacity as the maximum flow of a pipe, redundancy as a safety margin. Each time an analogy is used, the text also says where it fails.
+
+\section*{Conventions}
+British spelling is used. Logarithms to base 2 are written $\log_2$ and the unit of information is the bit, unless a chapter says otherwise. References to other volumes are written in words, for example ``Volume~2, Chapter~19''. The notation register on the next pages keeps one meaning for each symbol across all volumes and is extended chapter by chapter.

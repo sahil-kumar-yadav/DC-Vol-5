@@ -1,0 +1,285 @@
+\chapter{Self-Information}
+\label{ch:self-information}
+
+\begin{prerequisites}
+Volume~1, Chapter~3 (information as surprise); Volume~2, Chapter~5 (logarithms) and Chapter~16 (probability, independence, the binary symmetric channel); Chapter~\ref{ch:why-information-theory-is-needed} of this volume.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Compute the self-information $\Info(x)=-\log_2 p(x)$ of an event and interpret it as surprise.
+    \item Show that the information of independent events adds.
+    \item Convert between bits, nats and hartleys.
+    \item Interpret $\Info(x)$ as the number of yes/no questions needed to identify $x$.
+    \item Compute the information in the error pattern of a noisy channel.
+    \item Define conditional self-information and pointwise mutual information, and explain why the latter can be negative.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: A Number for Surprise}
+\label{sec:si-motivation}
+
+\paragraph{The problem it solves.} To compress a source or to protect a message we must first be able to \emph{measure} how much information an event carries. A measure must say that ``the sun rose'' tells us almost nothing and that ``the tank has ruptured'' tells us a great deal. Volume~1, Chapter~3 derived such a measure from four requirements: rarer events carry more information, a certain event carries none, small changes of probability give small changes of information, and the information of two independent events is the sum of their separate informations. This chapter recalls the result and then puts it to work on numbers.
+
+\begin{definition}[Self-information]
+The \emph{self-information} (or \emph{surprise}) of an event $x$ with probability $p(x)>0$ is
+\begin{equation}
+  \Info(x)=-\log_2 p(x)=\log_2\frac1{p(x)}\quad\text{bits.}
+  \label{eq:si-def}
+\end{equation}
+A \emph{bit} here is the unit of information (Volume~1, Chapter~5 distinguished it from a binary digit).
+\end{definition}
+
+\section{Computing Self-Information}
+\label{sec:si-compute}
+
+\paragraph{Reading the formula.} Since $0<p\le1$, $\log_2p\le0$, so $\Info\ge0$. A certain event ($p=1$) has $\Info=\log_2 1=0$. An event of probability $2^{-k}$ has $\Info=k$ bits. Other values need a calculator; the lab prints them.
+
+\begin{table}[H]
+\centering
+\caption{Self-information of familiar events (lab).}
+\label{tab:si-examples}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Event & Probability $p$ & $\Info$ (bits) \\
+\midrule
+A certain event & $1$ & $0$ \\
+A fair coin shows heads & $1/2$ & $1.000$ \\
+A fair die shows a $2$ & $1/6$ & $2.585$ \\
+One named card from $52$ & $1/52$ & $5.700$ \\
+One named $8$-bit pattern & $1/256$ & $8.000$ \\
+Jackpot of a 6-from-49 lottery & $1/13\,983\,816$ & $23.737$ \\
+Biased coin, heads, $p=0.1$ & $0.1$ & $3.322$ \\
+Biased coin, tails, $p=0.9$ & $0.9$ & $0.152$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\textwidth,height=6cm,xlabel={probability $p$},ylabel={$\Info=-\log_2p$ (bits)},
+  xmin=0,xmax=1.02,ymin=0,ymax=6,grid=major,grid style={gray!25}]
+\addplot[thick,blue!70!black,domain=0.0156:1,samples=200] {-ln(x)/ln(2)};
+\addplot[only marks,mark=*,red!70!black] coordinates {(0.5,1) (0.25,2) (0.125,3) (0.0625,4) (0.9,0.152)};
+\node[font=\scriptsize,anchor=south west] at (axis cs:0.52,1.0) {$p=\tfrac12$: 1 bit};
+\node[font=\scriptsize,anchor=south west] at (axis cs:0.27,2.0) {$\tfrac14$: 2 bits};
+\node[font=\scriptsize,anchor=south west] at (axis cs:0.145,3.0) {$\tfrac18$: 3 bits};
+\node[font=\scriptsize,anchor=south west] at (axis cs:0.08,4.0) {$\tfrac1{16}$: 4 bits};
+\node[font=\scriptsize,anchor=south] at (axis cs:0.9,0.5) {$0.9$: $0.152$};
+\end{axis}
+\end{tikzpicture}
+\caption{Self-information against probability. A halving of the probability always adds exactly one bit. The curve rises without limit as $p\to0$ (down to a probability of $2^{-6}$ is shown).}
+\label{fig:si-curve}
+\end{figure}
+
+\begin{intuition}
+Each time the probability is halved the surprise rises by exactly one bit, because $-\log_2(p/2)=-\log_2p+1$. That is why the red points in \cref{fig:si-curve} lie one bit apart for $p=\tfrac12,\tfrac14,\tfrac18,\tfrac1{16}$.
+\end{intuition}
+
+\begin{sanitycheck}
+Limiting cases: $p\to1$ gives $\Info\to0$, and $p\to0$ gives $\Info\to\infty$; an event that is certain tells nothing and an impossible-looking one would be infinitely surprising. A lottery jackpot is surprising by $23.737$ bits, a little less than three $8$-bit patterns ($24$ bits): $2^{23.737}=13\,983\,816$ (lab), which agrees with $\binom{49}{6}$.
+\end{sanitycheck}
+
+\section{Information Adds for Independent Events}
+\label{sec:si-additivity}
+
+\paragraph{The problem it solves.} A message is a long sequence of events. To find its total information we need to combine the information of the pieces.
+
+\paragraph{Derivation.} Let $x$ and $y$ be independent events with probabilities $p(x)$ and $p(y)$. By the multiplication rule (Volume~2, Chapter~16) the probability that both occur is $p(x)\,p(y)$. Then
+\begin{align}
+  \Info(x,y)&=-\log_2\bigl(p(x)\,p(y)\bigr)&&\text{by the definition \cref{eq:si-def}}\nonumber\\
+  &=-\log_2p(x)-\log_2p(y)&&\text{since }\log(ab)=\log a+\log b\nonumber\\
+  &=\Info(x)+\Info(y).&&\label{eq:si-add}
+\end{align}
+Numerical check: two dice both showing a $2$ has probability $\tfrac16\cdot\tfrac16=\tfrac1{36}$ and $\Info=\log_2 36=5.170$ bits, while $2\times\Info(\tfrac16)=2\times2.585=5.170$ (lab). \emph{Agreed.}
+
+\begin{keyresult}
+\textbf{Additivity.} For independent events, $\Info(x,y)=\Info(x)+\Info(y)$. A string of $n$ independent equally likely bits therefore carries exactly $n$ bits: a named $8$-bit pattern is $8$ bits, a named $1000$-bit packet $1000$ bits.
+\end{keyresult}
+
+\section{Units: Bit, Nat and Hartley}
+\label{sec:si-units}
+
+\paragraph{The problem it solves.} Different books and different calculators use different logarithm bases. The base only sets the unit; the content is the same.
+
+\paragraph{Definitions.} Using $\log_2$ gives \emph{bits}, $\ln$ gives \emph{nats} (natural units), and $\log_{10}$ gives \emph{hartleys}, named after Hartley \citep{hartley1928}.
+
+\paragraph{Conversion, derived.} The change-of-base rule is $\log_bx=\ln x/\ln b$. So one bit is $\ln2=0.6931$ nat, because $\log_2e=1/\ln2$ gives $1\ \text{nat}=1/\ln2=1.4427$ bits. Likewise $1$ hartley $=\log_2 10=3.3219$ bits. Lab: $\Info(0.1)=3.3219$ bit $=2.3026$ nat $=1.0000$ hartley, the last because $-\log_{10}0.1=1$ exactly.
+
+\begin{commonmistake}
+A ``bit of information'' is not the same as a ``binary digit''. A binary digit is just a $0$ or a $1$ stored or sent; it carries one bit of information \emph{only} if the two values are equally likely and independent of everything else. A skewed digit with $p=0.9$ carries $0.152$ bit when it is a $0$, and $3.322$ bits when it is a $1$.
+\end{commonmistake}
+
+\section{Twenty Questions}
+\label{sec:si-questions}
+
+\paragraph{The problem it solves.} What does ``$3$ bits of information'' mean in practice? It is the number of yes/no questions you need to ask.
+
+\paragraph{The idea.} If $M$ outcomes are equally likely, each has $p=1/M$ and $\Info=\log_2M$. A well-chosen yes/no question halves the set of candidates, so identifying one of $M$ takes about $\log_2M$ questions. \Cref{fig:si-tree} shows $M=8$: three questions, $\Info=\log_2 8=3$ bits. For $1$ of $1000$ numbers, $\Info=9.966$ bits and $10$ questions are needed (lab): the number of questions is the information rounded up.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[level distance=1.3cm,
+  level 1/.style={sibling distance=5.4cm},level 2/.style={sibling distance=2.7cm},level 3/.style={sibling distance=1.35cm},
+  every node/.style={font=\scriptsize},edge from parent/.style={draw,-{Stealth[length=1.6mm]}}]
+\node[draw,rounded corners,fill=blue!6] {Is $x\in\{1,2,3,4\}$?}
+  child {node[draw,rounded corners,fill=blue!6] {Is $x\in\{1,2\}$?}
+    child {node[draw,rounded corners,fill=blue!6] {$x=1$?}
+      child {node[circle,draw,fill=green!10] {1}}
+      child {node[circle,draw,fill=green!10] {2}}}
+    child {node[draw,rounded corners,fill=blue!6] {$x=3$?}
+      child {node[circle,draw,fill=green!10] {3}}
+      child {node[circle,draw,fill=green!10] {4}}}}
+  child {node[draw,rounded corners,fill=blue!6] {Is $x\in\{5,6\}$?}
+    child {node[draw,rounded corners,fill=blue!6] {$x=5$?}
+      child {node[circle,draw,fill=green!10] {5}}
+      child {node[circle,draw,fill=green!10] {6}}}
+    child {node[draw,rounded corners,fill=blue!6] {$x=7$?}
+      child {node[circle,draw,fill=green!10] {7}}
+      child {node[circle,draw,fill=green!10] {8}}}};
+\end{tikzpicture}
+\caption{Finding one of eight equally likely outcomes with three yes/no questions (left branch ``yes'', right branch ``no''). Each answer is one bit, so $\log_2 8=3$ bits. The three answers spell the outcome's binary code.}
+\label{fig:si-tree}
+\end{figure}
+
+\paragraph{Unequal probabilities.} For the weather source of Chapter~\ref{ch:why-information-theory-is-needed}, sunny ($p=\tfrac12$) has $\Info=1$ bit: one question settles it. Stormy ($p=\tfrac18$) has $\Info=3$ bits and needs three questions (lab). This is exactly the codeword lengths $1,2,3,3$ of Table~\ref{tab:wh-weather}, which is the hint behind source coding: \emph{give each message a codeword about $\Info$ bits long.}
+
+\section{Information on a Noisy Channel}
+\label{sec:si-noise}
+
+\paragraph{The problem it solves.} A receiver wants to know how surprising the noise was, and how much a received bit tells about the sent bit. Both questions start from self-information.
+
+\paragraph{Information in the error pattern.} On a BSC with $p=0.1$, one bit that is flipped has $\Info=-\log_2 0.1=3.322$ bits, and one that is not flipped has $\Info=-\log_2 0.9=0.152$ bits. For $8$ bits, the probability of exactly $k$ errors is $\binom8k p^{k}(1-p)^{8-k}$ (Volume~2, Chapter~17), and its surprise follows (lab):
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+errors $k$ & $0$ & $1$ & $2$ \\
+probability & $0.4305$ & $0.3826$ & $0.1488$ \\
+$\Info$ (bits) & $1.216$ & $1.386$ & $2.749$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Eight errors out of eight has probability $10^{-8}$ and $\Info=26.575$ bits: extremely surprising, as it should be.
+
+\paragraph{Conditional self-information.} The \emph{conditional self-information} of $x$ given that $y$ is known is $\Info(x\mid y)=-\log_2p(x\mid y)$. It is the surprise of $x$ \emph{after} seeing $y$.
+
+\paragraph{Pointwise mutual information.} The reduction in surprise caused by learning $y$ is
+\begin{equation}
+  i(x;y)=\Info(x)-\Info(x\mid y)=\log_2\frac{p(x\mid y)}{p(x)}.
+  \label{eq:si-pmi}
+\end{equation}
+It is called the \emph{pointwise mutual information}: ``pointwise'' because it is about one particular pair $(x,y)$, not an average. Chapter~\ref{ch:mutual-information} averages it.
+
+\paragraph{Numerical example.} BSC with $p=0.1$ and equally likely inputs, so $p(y=1)=0.5$. Suppose we receive $y=1$. If $x=1$ was sent, $p(y=1\mid x=1)=0.9$ and by Bayes' rule (Volume~2, Chapter~16) $p(x=1\mid y=1)=0.9\cdot0.5/0.5=0.9$, so
+\[
+  i(x{=}1;y{=}1)=\log_2\frac{0.9}{0.5}=0.848\ \text{bits}.
+\]
+If $x=0$ was sent, $p(x=0\mid y=1)=0.1$ and $i(x{=}0;y{=}1)=\log_2\frac{0.1}{0.5}=-2.322$ bits (lab).
+
+\begin{sanitycheck}
+The sign makes sense. Receiving a $1$ makes ``$1$ was sent'' more likely than before ($0.5\to0.9$), so $i>0$; it makes ``$0$ was sent'' less likely ($0.5\to0.1$), so $i<0$. The negative value is not an error: an observation can \emph{mislead}. Two limits: if $x$ and $y$ are independent, $p(x\mid y)=p(x)$ and $i=\log_21=0$; if $y$ proves $x$, $p(x\mid y)=1$ and $i=\Info(x)$. The mean of $i$ over all pairs can never be negative (Chapter~\ref{ch:mutual-information}).
+\end{sanitycheck}
+
+\begin{chemlens}
+Surprise resembles an \emph{alarm threshold} on a reactor sensor: a reading that is normal ($p$ close to $1$) triggers nothing, while a rare reading carries a lot of information about the state of the plant. Where the analogy fails: a plant alarm is a yes/no event, whereas self-information is a continuous measure, and it depends on the \emph{probability model} you hold, not on the physics of the event alone.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Published practice.} Real receivers compute $-\log$ of probability ratios for every received bit. These \emph{log-likelihood ratios}, which are differences of self-informations, are the standard currency of soft-decision decoders met in Parts~V and VI. Chapters~29 and 32 define them.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:si-lab}
+
+\lstinputlisting[caption={Self-information, units, twenty questions and pointwise mutual information.},label={lst:si-lab}]{code/ch02_self_information.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+event                         p            I (bit)
+certain event                1               0.000
+fair coin shows heads        0.5             1.000
+fair die shows a 2           0.1667          2.585
+one named card from 52       0.01923         5.700
+one named 8-bit pattern      0.003906        8.000
+6-from-49 lottery jackpot    7.151e-08      23.737
+biased coin: heads, p=0.1    0.1             3.322
+biased coin: tails, p=0.9    0.9             0.152
+C(49,6) = 13983816
+two dice both show a 2: I = 5.170  2 x I(one die) = 5.170
+I(0.1) = 3.3219 bit = 2.3026 nat = 1.0000 hartley
+1 nat = 1.4427 bit; 1 hartley = 3.3219 bit
+1 of 8 equally likely: I = 3.000 bit, yes/no questions needed = 3
+1 of 1000 equally likely: I = 9.966 bit, yes/no questions needed = 10
+k = 0 errors in 8 bits: P = 0.4305, I = 1.216 bit
+k = 1 errors in 8 bits: P = 0.3826, I = 1.386 bit
+k = 2 errors in 8 bits: P = 0.1488, I = 2.749 bit
+k = 8 errors in 8 bits: P = 1e-08, I = 26.575 bit
+received 1 after sending 1: I(y|x) = 0.152  I(y) = 1.000  i(x;y) = 0.848
+received 1 after sending 0: I(y|x) = 3.322  I(y) = 1.000  i(x;y) = -2.322
+sunny   p = 0.5    I = 1 bit
+cloudy  p = 0.25   I = 2 bit
+rainy   p = 0.125  I = 3 bit
+stormy  p = 0.125  I = 3 bit
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item $\Info(x)=-\log_2p(x)$ bits: rare events are surprising, certain events carry nothing, and each halving of $p$ adds one bit.
+    \item Information adds for independent events: $\Info(x,y)=\Info(x)+\Info(y)$.
+    \item $1$ nat $=1.4427$ bits and $1$ hartley $=3.3219$ bits.
+    \item $\Info$ is the number of yes/no questions needed (rounded up); $8$ equally likely outcomes need $3$.
+    \item $i(x;y)=\log_2[p(x\mid y)/p(x)]$ measures what one observation tells about one event, and can be negative.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Find $\Info$ for an event of probability $\tfrac18$ and for one of probability $0.1$.
+
+\exercise[Warm-up] A card is drawn from a full pack. Find the information in ``it is a heart'' and in ``it is the ace of hearts''.
+
+\exercise[Calculation] Two independent events have probabilities $0.1$ and $0.5$. Find the information of both occurring, in two ways.
+
+\exercise[Calculation] Convert $5$ bits to nats and $2$ hartleys to bits.
+
+\exercise[Calculation] How many bits of information are in the jackpot of a 6-from-49 lottery, and what is the least number of yes/no questions that identify the winning combination?
+
+\exercise[Calculation] On a BSC with $p=0.2$, find the self-information of a flipped bit and of an unflipped bit.
+
+\exercise[Calculation] On a BSC with $p=0.1$, find the probability and self-information of exactly $3$ errors in $8$ bits.
+
+\exercise[Concept] The self-information of an event grows without limit as its probability goes to $0$. Why is this not a problem for the average information of a source? (Hint: think about $p\log_2(1/p)$ as $p\to0$; Chapter~\ref{ch:entropy} makes this precise.)
+
+\exercise[Concept] Explain in words why the pointwise mutual information $i(x{=}0;y{=}1)$ in the BSC example is negative.
+
+\exercise[Lab] Change $p$ to $0.2$ in section~6 of the lab (equiprobable inputs). Find $i(x{=}1;y{=}1)$ and $i(x{=}0;y{=}1)$.
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{2.1:} $\log_28=3$ bits; $-\log_2 0.1=3.322$ bits.
+
+\textbf{2.2:} Heart: $p=\tfrac14$, $2$ bits. Ace of hearts: $p=\tfrac1{52}$, $5.700$ bits.
+
+\textbf{2.3:} Sum: $3.322+1=4.322$ bits. Directly: $p=0.1\times0.5=0.05$ and $-\log_2 0.05=4.322$ bits. \emph{Agreed.}
+
+\textbf{2.4:} $5\times0.6931=3.466$ nats; $2\times3.3219=6.644$ bits.
+
+\textbf{2.5:} $\log_2 13\,983\,816=23.737$ bits; at least $24$ questions.
+
+\textbf{2.6:} Flipped: $-\log_2 0.2=2.322$ bits; unflipped: $-\log_2 0.8=0.322$ bits.
+
+\textbf{2.7:} $P=\binom83(0.1)^3(0.9)^5=56\times0.001\times0.59049=0.03307$; $\Info=4.918$ bits.
+
+\textbf{2.8:} $p\log_2(1/p)\to0$ as $p\to0$ (the factor $p$ falls faster than $\log_2(1/p)$ rises), so very rare events contribute almost nothing to the average.
+
+\textbf{2.9:} A received $1$ makes ``$0$ was sent'' less likely than before ($0.5\to0.1$): the observation points away from that hypothesis, so the log of the probability ratio is negative.
+
+\textbf{2.10:} $i(x{=}1;y{=}1)=\log_2(0.8/0.5)=0.678$ bit; $i(x{=}0;y{=}1)=\log_2(0.2/0.5)=-1.322$ bits.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Surprise as a measure of information goes back to \citet{hartley1928} and \citet{shannon1948}; \citet{cover2006} and \citet{mackay2003} give modern treatments. Chapter~\ref{ch:entropy} averages the self-information to obtain entropy.

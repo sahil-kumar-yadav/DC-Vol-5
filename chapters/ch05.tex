@@ -1,0 +1,293 @@
+\chapter{Mutual Information}
+\label{ch:mutual-information}
+
+\begin{prerequisites}
+Chapter~\ref{ch:self-information} (pointwise mutual information), Chapter~\ref{ch:entropy} (entropy, $\ln x\le x-1$) and Chapter~\ref{ch:joint-and-conditional-entropy} (joint and conditional entropy, the chain rule).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Define the mutual information $\MI XY$ and compute it in four equivalent ways.
+    \item Draw and read the Venn diagram of $\Ent(X)$, $\Ent(Y)$, $\Ent(X\mid Y)$, $\Ent(Y\mid X)$ and $\MI XY$.
+    \item Define the relative entropy $\KL pq$ and prove that it is never negative.
+    \item Deduce that $\MI XY\ge0$ and that conditioning cannot raise entropy on average.
+    \item Compute $\MI XY$ for a binary symmetric channel and a binary erasure channel.
+    \item State the data-processing inequality and check it on two channels in a row.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: How Much Does the Output Tell?}
+\label{sec:mi-motivation}
+
+\paragraph{The problem it solves.} Chapter~\ref{ch:joint-and-conditional-entropy} ended with the amount by which seeing $Y$ reduces our uncertainty about $X$. That amount is the single most important number in communication theory: it is how many bits per received symbol actually get through. In Chapter~12 its largest possible value over all inputs will be the \emph{capacity} of the channel.
+
+\begin{definition}[Mutual information]
+The \emph{mutual information} between $X$ and $Y$ is the reduction in the uncertainty about $X$ produced by knowing $Y$:
+\begin{equation}
+  \MI XY=\Ent(X)-\Ent(X\mid Y)\quad\text{bits.}
+  \label{eq:mi-def}
+\end{equation}
+\end{definition}
+
+\section{Four Equivalent Forms}
+\label{sec:mi-forms}
+
+\paragraph{Symmetry and the entropy form.} The chain rule \cref{eq:je-chain} says $\Ent(X\mid Y)=\Ent(X,Y)-\Ent(Y)$. Substituting in \cref{eq:mi-def}:
+\begin{align}
+  \MI XY&=\Ent(X)-\bigl[\Ent(X,Y)-\Ent(Y)\bigr]&&\text{chain rule}\nonumber\\
+  &=\Ent(X)+\Ent(Y)-\Ent(X,Y).\label{eq:mi-sum}
+\end{align}
+The right side is unchanged if $X$ and $Y$ swap places, so $\MI XY=\MI YX=\Ent(Y)-\Ent(Y\mid X)$. Knowing $Y$ tells exactly as much about $X$ as knowing $X$ tells about $Y$.
+
+\paragraph{The probability form.} Write the two entropies as sums over the joint table, using $\sum_yp(x,y)=p(x)$:
+\begin{align}
+  \MI XY&=-\sum_{x,y}p(x,y)\log_2p(x)+\sum_{x,y}p(x,y)\log_2p(x\mid y)&&\text{definitions of }\Ent(X),\ \Ent(X\mid Y)\nonumber\\
+  &=\sum_{x,y}p(x,y)\log_2\frac{p(x\mid y)}{p(x)}&&\text{combine the logs}\nonumber\\
+  &=\sum_{x,y}p(x,y)\log_2\frac{p(x,y)}{p(x)\,p(y)}&&p(x\mid y)=p(x,y)/p(y).\label{eq:mi-prob}
+\end{align}
+This is the average, over all pairs $(x,y)$, of the pointwise mutual information $i(x;y)=\log_2\frac{p(x\mid y)}{p(x)}$ of Chapter~\ref{ch:self-information}. The pointwise values can be negative; the average, as shown below, cannot.
+
+\paragraph{Numerical example.} Table of Chapter~\ref{ch:joint-and-conditional-entropy}: $\Ent(X)=0.9710$, $\Ent(Y)=1.0000$, $\Ent(X,Y)=1.8464$, $\Ent(X\mid Y)=0.8464$, $\Ent(Y\mid X)=0.8755$. All four forms give (lab, unrounded values)
+\begin{align*}
+  \MI XY&=\Ent(X)-\Ent(X\mid Y)=\Ent(Y)-\Ent(Y\mid X)\\
+  &=\Ent(X)+\Ent(Y)-\Ent(X,Y)=\sum p\log_2\tfrac{p(x,y)}{p(x)p(y)}=0.1245\ \text{bit.}
+\end{align*}
+(With the entries rounded to four places the subtraction gives $0.1246$; the difference is only rounding.) The weather and the umbrella share a little over a tenth of a bit.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\fill[blue!15] (0,0) circle (1.7);
+\fill[orange!18] (2.4,0) circle (1.7);
+\begin{scope}
+\clip (0,0) circle (1.7);
+\fill[green!25] (2.4,0) circle (1.7);
+\end{scope}
+\draw[thick,blue!60!black] (0,0) circle (1.7);
+\draw[thick,orange!70!black] (2.4,0) circle (1.7);
+\node[font=\scriptsize] at (-0.6,0) {$\Ent(X\mid Y)$};
+\node[font=\scriptsize] at (1.2,0) {$\MI XY$};
+\node[font=\scriptsize] at (3.0,0) {$\Ent(Y\mid X)$};
+\node[font=\small,blue!60!black] at (-0.2,2.1) {$\Ent(X)$};
+\node[font=\small,orange!70!black] at (2.6,2.1) {$\Ent(Y)$};
+\draw[decorate,decoration={brace,mirror,amplitude=5pt}] (-1.7,-1.95) -- (4.1,-1.95) node[midway,below=6pt,font=\small] {$\Ent(X,Y)$};
+\end{tikzpicture}
+\caption{Venn picture of the entropies. Left circle: $\Ent(X)$; right circle: $\Ent(Y)$. The overlap is $\MI XY$, the left crescent is $\Ent(X\mid Y)$, the right crescent is $\Ent(Y\mid X)$, and the whole shape is $\Ent(X,Y)$. For the running example the pieces are $0.8464$, $0.1245$ and $0.8755$ bit. (Areas are not drawn to scale.)}
+\label{fig:mi-venn}
+\end{figure}
+
+\begin{intuition}
+Read \cref{fig:mi-venn} as a bookkeeping diagram: $\Ent(X)=\Ent(X\mid Y)+\MI XY$ says ``my uncertainty about $X$ splits into what $Y$ leaves unexplained plus what $Y$ explains''. If the circles do not overlap, $Y$ explains nothing; if they coincide, $Y$ explains everything.
+\end{intuition}
+
+\section{Relative Entropy and Non-Negativity}
+\label{sec:mi-kl}
+
+\paragraph{The problem it solves.} We have claimed that $\MI XY\ge0$ and that conditioning cannot raise entropy on average. Both follow from one inequality about how different two probability distributions are.
+
+\begin{definition}[Relative entropy]
+For two distributions $p$ and $q$ over the same outcomes, with $q_i>0$ wherever $p_i>0$,
+\begin{equation}
+  \KL pq=\sum_ip_i\log_2\frac{p_i}{q_i}\quad\text{bits.}
+  \label{eq:mi-kl}
+\end{equation}
+\end{definition}
+It is also called the \emph{divergence} or \emph{Kullback--Leibler distance}. It measures the extra surprise per symbol that arises if the data really follow $p$ but we believe $q$.
+
+\paragraph{Non-negativity, derived.} Use $\ln x\le x-1$ (\cref{eq:en-lnineq}) with $x=q_i/p_i$:
+\begin{align*}
+  -\KL pq&=\sum_{p_i>0}p_i\log_2\frac{q_i}{p_i}=\frac1{\ln2}\sum_{p_i>0}p_i\ln\frac{q_i}{p_i}&&\text{change of base}\\
+  &\le\frac1{\ln2}\sum_{p_i>0}p_i\Bigl(\frac{q_i}{p_i}-1\Bigr)=\frac1{\ln2}\Bigl(\sum_{p_i>0}q_i-1\Bigr)\le0&&\text{since }\textstyle\sum q_i\le1.
+\end{align*}
+\begin{equation}
+  \KL pq\ge0,\quad\text{with equality if and only if }p=q.
+  \label{eq:mi-gibbs}
+\end{equation}
+Example: $\KL{(0.5,0.5)}{(0.25,0.75)}=0.5\log_22+0.5\log_2\tfrac{0.5}{0.75}=0.5-0.2925=0.2075$ bit. In the lab, the smallest value found among $20\,000$ random pairs of distributions was $0.00065$: never below $0$. Reversing the arguments gives $\KL{(0.25,0.75)}{(0.5,0.5)}=0.1887$ (Exercise~5.8), so $D$ is \emph{not symmetric} and is not a true distance.
+
+\paragraph{Mutual information as a divergence.} Compare \cref{eq:mi-prob} with \cref{eq:mi-kl}: it is $\MI XY=\KL{p(x,y)}{p(x)p(y)}$, the divergence between the actual joint distribution and the one we would have if $X$ and $Y$ were independent. By \cref{eq:mi-gibbs},
+\begin{equation}
+  \MI XY\ge0,\quad\text{with equality if and only if }X\text{ and }Y\text{ are independent.}
+  \label{eq:mi-nonneg}
+\end{equation}
+Combined with \cref{eq:mi-def} this gives $\Ent(X\mid Y)\le\Ent(X)$, the claim of Chapter~\ref{ch:joint-and-conditional-entropy}.
+
+\begin{keyresult}
+\textbf{Mutual information.} $\MI XY=\Ent(X)-\Ent(X\mid Y)=\Ent(Y)-\Ent(Y\mid X)=\Ent(X)+\Ent(Y)-\Ent(X,Y)=\sum p(x,y)\log_2\frac{p(x,y)}{p(x)p(y)}$. It is symmetric, never negative, zero exactly for independent variables, and never larger than $\min\{\Ent(X),\Ent(Y)\}$.
+\end{keyresult}
+
+\begin{sanitycheck}
+Independent case: for $p(x,y)=p(x)p(y)$ every ratio in \cref{eq:mi-prob} is $1$ and $\log_21=0$, so $\MI XY=0$; the lab agrees ($0.0000$ for $p(x)=(0.4,0.6)$, $p(y)=(0.5,0.5)$). Fully dependent case $Y=X$: $\Ent(X\mid Y)=0$, so $\MI XY=\Ent(X)$. The bound $\MI XY\le\Ent(X)$ follows from $\Ent(X\mid Y)\ge0$.
+\end{sanitycheck}
+
+\begin{commonmistake}
+Zero \emph{correlation} (Volume~2, Chapter~18) does not imply zero mutual information, but zero mutual information \emph{does} imply independence. Mutual information detects every kind of dependence, not only a linear one. Also, $\MI XY$ is a number about the \emph{pair of distributions}; it says nothing about which variable causes the other.
+\end{commonmistake}
+
+\section{Mutual Information of the Binary Symmetric Channel}
+\label{sec:mi-bsc}
+
+\paragraph{Uniform input.} For the BSC with flip probability $p$ and $p(x{=}1)=\tfrac12$, Chapter~\ref{ch:joint-and-conditional-entropy} found $\Ent(Y)=1$ and $\Ent(Y\mid X)=\Hb(p)$, so
+\begin{equation}
+  \MI XY=\Ent(Y)-\Ent(Y\mid X)=1-\Hb(p).
+  \label{eq:mi-bsc}
+\end{equation}
+Lab values, evaluated directly from the joint table, are in the table below. They agree with $1-\Hb(p)$ in every case.
+\begin{center}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$p$ & $0$ & $0.05$ & $0.1$ & $0.2$ & $0.5$ \\
+$\MI XY$ & $1.0000$ & $0.7136$ & $0.5310$ & $0.2781$ & $0.0000$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Non-uniform input.} Let $p(x{=}1)=q$. Then $y=1$ occurs with probability $q(1-p)+(1-q)p$, so
+\begin{equation}
+  \MI XY=\Hb\bigl(q(1-p)+(1-q)p\bigr)-\Hb(p),
+  \label{eq:mi-q}
+\end{equation}
+because $\Ent(Y\mid X)=\Hb(p)$ whatever $q$ is. For $p=0.1$: $q=0.1,\,0.3,\,0.5,\,0.7,\,0.9$ give $0.2111,\,0.4558,\,0.5310,\,0.4558,\,0.2111$ (lab). For $q=0.3$, $P(y{=}1)=0.34$ and $\Hb(0.34)-\Hb(0.1)=0.9248-0.4690=0.4558$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.6cm},width=0.47\textwidth,height=5.2cm,grid=major,grid style={gray!25},xmin=0,xmax=1,ymin=0,ymax=1.05]
+\nextgroupplot[xlabel={flip probability $p$},ylabel={$\MI XY$ (bits)},title={uniform input}]
+\addplot[thick,blue!70!black,domain=0.0005:0.9995,samples=200] {1+(x*ln(x)+(1-x)*ln(1-x))/ln(2)};
+\addplot[only marks,mark=*,red!70!black] coordinates {(0.05,0.7136) (0.1,0.531) (0.2,0.2781)};
+\nextgroupplot[xlabel={input probability $q=P(X{=}1)$},title={BSC with $p=0.1$},yticklabels={}]
+\addplot[thick,blue!70!black,domain=0:1,samples=200] {-((0.1+0.8*x)*ln(0.1+0.8*x)+(0.9-0.8*x)*ln(0.9-0.8*x))/ln(2)-0.469};
+\addplot[only marks,mark=*,red!70!black] coordinates {(0.1,0.2111) (0.3,0.4558) (0.5,0.531)};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Left: $\MI XY=1-\Hb(p)$ for a uniform input; the noisier the channel, the less gets through. Right: for $p=0.1$ the mutual information depends on the input distribution and is largest, $0.531$, for the uniform input. Maximising over the input is exactly how Chapter~12 will define capacity.}
+\label{fig:mi-bsc}
+\end{figure}
+
+\begin{sanitycheck}
+At $p=0$ the channel is perfect and $\MI XY=1=\Ent(X)$: the whole bit gets through. At $p=\tfrac12$ the output is independent of the input and $\MI XY=0$. In \cref{eq:mi-q}, $q=0$ gives $\Hb(p)-\Hb(p)=0$: an input that is always $0$ carries no information. The curve on the right is symmetric about $q=\tfrac12$, as the lab values confirm.
+\end{sanitycheck}
+
+\section{The Binary Erasure Channel}
+\label{sec:mi-bec}
+
+\paragraph{The channel.} A \emph{binary erasure channel} (BEC) with erasure probability $e$ delivers each bit correctly with probability $1-e$, and with probability $e$ it delivers a flag ``erased'' instead. It never delivers a wrong bit.
+
+\paragraph{Derivation.} Use a uniform input. If $Y$ is $0$ or $1$ (probability $1-e$) then $X$ is known exactly, $\Ent(X\mid Y)=0$. If $Y$ is ``erased'' (probability $e$) the output carries no information about $X$ and $\Ent(X\mid Y{=}\text{erased})=\Ent(X)=1$. Averaging, $\Ent(X\mid Y)=(1-e)\cdot0+e\cdot1=e$, so
+\begin{equation}
+  \MI XY=\Ent(X)-\Ent(X\mid Y)=1-e.
+  \label{eq:mi-bec}
+\end{equation}
+For $e=0.2$ the lab evaluates \cref{eq:mi-prob} on the joint table directly and gets $0.8000$. \emph{Agreed.} Interpretation: a fraction $e$ of the bits is lost, and the remaining fraction $1-e$ gets through undamaged.
+
+\section{Processing Cannot Create Information}
+\label{sec:mi-dpi}
+
+\paragraph{The problem it solves.} In a real link the signal passes through several stages: channel, hard-decision detector, another link, a storage device. Can later processing recover information that an earlier stage lost?
+
+\paragraph{Statement (quoted without proof).} If $X\to Y\to Z$ is a chain in which $Z$ depends on $X$ only through $Y$, then
+\begin{equation}
+  \MI XZ\le\MI XY.
+  \label{eq:mi-dpi}
+\end{equation}
+This is the \emph{data-processing inequality}. The standard proof uses the chain rule twice \citep{cover2006}.
+
+\paragraph{Numerical check.} Send a bit through a BSC with $p=0.1$ and then through a second, identical BSC. The bit is wrong at the end if it was flipped an odd number of times: exactly once in two uses, with probability $p(1-p)+(1-p)p=2p(1-p)=0.18$ (flipping twice restores it). So the cascade is a BSC with $p'=0.18$, and with uniform input $\MI XZ=1-\Hb(0.18)=0.3199$, which is less than $\MI XY=0.5310$ for one link (lab). \emph{Agreed.} Chapters~27 and later show that discarding soft information by a hard decision before decoding is a loss of this kind.
+
+\begin{chemlens}
+Mutual information is like the \emph{yield} of a separation sequence: each further stage can at best preserve what the previous stage delivered, never increase it. Where the analogy fails: mass balances are additive, whereas information is not; two noisy copies of the same bit can together carry more than either one alone (that is the whole idea of the repetition code), even though no single processing step of one copy can add information.
+\end{chemlens}
+
+\section{A Short Computer Lab}
+\label{sec:mi-lab}
+
+\lstinputlisting[caption={Mutual information four ways, divergence, the BSC and BEC, and a cascade.},label={lst:mi-lab}]{code/ch05_mutual_information.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+H(X) = 0.9710  H(Y) = 1.0000  H(X,Y) = 1.8464
+H(X|Y) = 0.8464  H(Y|X) = 0.8755
+I = H(X) - H(X|Y) = 0.1245
+I = H(Y) - H(Y|X) = 0.1245
+I = H(X) + H(Y) - H(X,Y) = 0.1245
+I = sum p log2(p/(p p)) = 0.1245
+D(p||q) example: D((0.5,0.5)||(0.25,0.75)) = 0.2075
+smallest D in 20000 random pairs = 0.00065 (never below 0)
+p      I(X;Y)   1-H(p)
+0      1.0000   1.0000
+0.05   0.7136   0.7136
+0.1    0.5310   0.5310
+0.2    0.2781   0.2781
+0.5    0.0000   0.0000
+P(X=1)  I(X;Y)
+0.1     0.2111
+0.3     0.4558
+0.5     0.5310
+0.7     0.4558
+0.9     0.2111
+BEC(0.2): I = 0.8000; 1 - e = 0.8000
+two BSC(0.1) in cascade = BSC(0.18); I = 0.3199 < single link 0.5310
+independent X, Y: I = 0.0000
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item $\MI XY=\Ent(X)-\Ent(X\mid Y)=\Ent(Y)-\Ent(Y\mid X)=\Ent(X)+\Ent(Y)-\Ent(X,Y)$: symmetric, with the Venn picture of \cref{fig:mi-venn}.
+    \item $\MI XY=\KL{p(x,y)}{p(x)p(y)}\ge0$, with equality exactly when $X$ and $Y$ are independent.
+    \item BSC with uniform input: $\MI XY=1-\Hb(p)$; BEC: $\MI XY=1-e$.
+    \item For fixed $p$, $\MI XY$ depends on the input distribution; Chapter~12 maximises it to get capacity.
+    \item Data processing: $\MI XZ\le\MI XY$ for $X\to Y\to Z$ (quoted without proof).
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] What is $\MI XY$ when $X$ and $Y$ are independent?
+
+\exercise[Warm-up] For the table of Chapter~\ref{ch:joint-and-conditional-entropy}, find $\MI XY$ from $\Ent(X)+\Ent(Y)-\Ent(X,Y)$.
+
+\exercise[Calculation] Find $\MI XY$ for a BSC with $p=0.2$ and a uniform input.
+
+\exercise[Calculation] Find $\MI XY$ for a BEC with $e=0.5$ and a uniform input.
+
+\exercise[Calculation] Use \cref{eq:mi-q} to find $\MI XY$ for a BSC with $p=0.1$ and $q=0.3$.
+
+\exercise[Calculation] Two BSCs with $p=0.2$ are used in cascade. Find the crossover probability of the cascade and its mutual information with a uniform input.
+
+\exercise[Concept] Show from \cref{eq:mi-prob} that $\MI XY=\MI YX$.
+
+\exercise[Concept] Let $p=(0.25,0.75)$ and $q=(0.5,0.5)$. Compute $\KL pq$ and $\KL qp$. What does the difference tell you?
+
+\exercise[Concept] Can $\MI XY$ be larger than $\Ent(X)$? Explain.
+
+\exercise[Lab] Change $p$ to $0.3$ in the BSC part of the lab. What mutual information do you expect with a uniform input, and by how much does it fall compared with $p=0.2$?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{5.1:} Zero: independence makes $p(x,y)=p(x)p(y)$ and every logarithm in \cref{eq:mi-prob} vanishes.
+
+\textbf{5.2:} $0.9710+1.0000-1.8464\approx0.1245$ bit (from unrounded values; the rounded entries give $0.1246$).
+
+\textbf{5.3:} $1-\Hb(0.2)=1-0.7219=0.2781$ bit.
+
+\textbf{5.4:} $1-e=0.5$ bit.
+
+\textbf{5.5:} $P(y{=}1)=0.3(0.9)+0.7(0.1)=0.34$; $\Hb(0.34)=0.9248$; $\MI XY=0.9248-0.4690=0.4558$ bit.
+
+\textbf{5.6:} $p'=2(0.2)(0.8)=0.32$; $\MI XZ=1-\Hb(0.32)=0.0956$ bit, below the single-link $0.2781$.
+
+\textbf{5.7:} Interchanging $x$ and $y$ in $\sum p(x,y)\log_2\frac{p(x,y)}{p(x)p(y)}$ leaves each term unchanged, since $p(x,y)=p(y,x)$ and the product $p(x)p(y)$ is symmetric.
+
+\textbf{5.8:} $\KL{(0.25,0.75)}{(0.5,0.5)}=0.25\log_20.5+0.75\log_21.5=-0.25+0.4387=0.1887$; the other direction is $0.2075$. The two differ: relative entropy is not symmetric, so it is not a distance.
+
+\textbf{5.9:} No. $\MI XY=\Ent(X)-\Ent(X\mid Y)$ and $\Ent(X\mid Y)\ge0$, so $\MI XY\le\Ent(X)$ (and in the same way $\le\Ent(Y)$).
+
+\textbf{5.10:} $1-\Hb(0.3)=1-0.8813=0.1187$ bit, which is $0.2781-0.1187=0.1594$ bit lower than for $p=0.2$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Mutual information, relative entropy and the data-processing inequality are developed in \citet{cover2006} and \citet{mackay2003}. Shannon's own definition of the rate of transmission is in \citet{shannon1948}. Chapter~\ref{ch:source-coding-theorem} now turns from measuring information to using the measure to compress it.

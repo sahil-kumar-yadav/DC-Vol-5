@@ -1,0 +1,328 @@
+\chapter{Why Information Theory Is Needed}
+\label{ch:why-information-theory-is-needed}
+
+\begin{prerequisites}
+Volume~1, Chapter~3 (information as surprise, a first look at entropy) and Chapter~5 (the bit); Volume~2, Chapter~16 (probability, the binary symmetric channel and the repetition code) and Chapter~19 (the Gaussian, the $Q$ function and $\mathrm{BER}=Q(\sqrt{\mathrm{SNR}})$). Nothing else is assumed.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Draw the chain from a source to a destination and say what the source coder and the channel coder each do.
+    \item State the two problems of a digital link, efficiency and reliability, and give a numerical example of each.
+    \item Compute the saving of a variable-length code over a fixed-length code for a small source.
+    \item Compute the error probability and the rate of an $n$-fold repetition code, and explain why it is a poor way to buy reliability.
+    \item State, without proof, what Shannon showed is possible for sources and for noisy channels, and compute the limit for a binary symmetric channel.
+    \item Describe how the seven parts of this volume fit together.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Two Problems Every Link Has}
+\label{sec:wh-two-problems}
+
+\paragraph{The problem it solves.} Volume~1 showed how text, pictures and sound become strings of bits, and Volume~2 gave the mathematics of noise. Two awkward facts remain. The bits that a naive representation produces are often \emph{more than the message needs}, and the bits that arrive are often \emph{not the bits that were sent}. The first fact wastes time, bandwidth and battery; the second ruins data. \emph{Information theory} is the mathematics that says exactly how much of each problem is unavoidable. \emph{Error-control coding} is the engineering that comes close to those limits.
+
+\paragraph{Terms used in this chapter.} A \emph{source} is whatever produces the messages. An \emph{encoder} turns a message into a string of bits (or a longer, protected string of bits). A \emph{channel} is the physical path, such as a cable or a radio link, that carries the signal and adds noise. A \emph{decoder} undoes the encoder and tries to recover the message. The \emph{rate} $R$ of a code is the number of message bits carried by each use of the channel. The \emph{error probability} $\Pe$ is the probability that the decoder delivers a wrong message. A \emph{channel use} is one transmitted symbol (here, one bit).
+
+\paragraph{The chain.} \Cref{fig:wh-chain} shows the full path. Two encoders sit in series, and they do opposite jobs. The \emph{source encoder} removes what is unnecessary, so it \emph{shortens} the bit string. The \emph{channel encoder} adds back a carefully chosen kind of extra bits, so it \emph{lengthens} the bit string again, but now in a way that lets the decoder repair damage.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\node[blk] (src) at (0,0) {Source};
+\node[blk] (se) at (3,0) {Source\\encoder};
+\node[blk] (ce) at (6,0) {Channel\\encoder};
+\node[blkTx] (mod) at (9,0) {Modulator};
+\node[blkCh] (ch) at (9,-2) {Noisy\\channel};
+\node[blkRx] (dem) at (9,-4) {Demodulator};
+\node[blk] (cd) at (6,-4) {Channel\\decoder};
+\node[blk] (sd) at (3,-4) {Source\\decoder};
+\node[blk] (dst) at (0,-4) {Destination};
+\draw[flow] (src) -- (se);
+\draw[flow] (se) -- (ce);
+\draw[flow] (ce) -- (mod);
+\draw[flow] (mod) -- (ch);
+\draw[flow] (ch) -- (dem);
+\draw[flow] (dem) -- (cd);
+\draw[flow] (cd) -- (sd);
+\draw[flow] (sd) -- (dst);
+\node[draw,dashed,rounded corners,fit=(se)(sd),inner sep=4pt,gray] {};
+\node[draw,dashed,rounded corners,fit=(ce)(cd),inner sep=4pt,gray] {};
+\node[draw,dashed,rounded corners,orange!60!black,fit=(mod)(ch)(dem),inner sep=4pt] {};
+\node[lab] at (3,-2) {source coding\\(Chapters 6--9)\\fewer bits};
+\node[lab] at (6,-2) {channel coding\\(Chapters 14--40)\\protected bits};
+\node[lab,orange!60!black] at (11.4,-2) {equivalent\\digital\\channel};
+\end{tikzpicture}
+\caption{The digital communication chain. Source coding removes unnecessary bits; channel coding adds structured redundancy. The modulator, noisy channel and demodulator (orange dashed box) behave, as seen from the coders, like a digital channel that sometimes flips bits.}
+\label{fig:wh-chain}
+\end{figure}
+
+The two coders only meet through a stream of bits. That is a great simplification: the source coder does not need to know how noisy the channel is, and the channel coder does not need to know what the bits mean. Part~III of this volume explains why this split costs nothing in the limit.
+
+\begin{intuition}
+Think of packing a suitcase for a flight on which luggage is sometimes damaged. First you throw out everything you do not need (source coding). Then you wrap what remains in padding (channel coding). The padding makes the case heavier, but a smart choice of padding protects the contents far better than simply packing two copies of everything.
+\end{intuition}
+
+\section{Problem One: Send Fewer Bits}
+\label{sec:wh-efficiency}
+
+\paragraph{The problem it solves.} A fixed-length code gives every message the same number of bits, even when some messages are far more common than others. Common messages deserve short codewords and rare ones can have long codewords, so that the \emph{average} length falls.
+
+\paragraph{The weather source.} A station reports one of four conditions each hour. A \emph{fixed-length code} needs $\log_2 4 = 2$ bits per report. Suppose the conditions are not equally likely, and use a \emph{variable-length code}, in which codewords have different lengths.
+
+\begin{table}[H]
+\centering
+\caption{A four-state weather source and a variable-length code (the same source as in Volume~1, Chapter~3).}
+\label{tab:wh-weather}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Condition & Probability $p_i$ & Codeword & Length $\ell_i$ (bits) \\
+\midrule
+Sunny  & $1/2$ & \texttt{0}   & 1 \\
+Cloudy & $1/4$ & \texttt{10}  & 2 \\
+Rainy  & $1/8$ & \texttt{110} & 3 \\
+Stormy & $1/8$ & \texttt{111} & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Average length.} The \emph{average length} $\bar L$ is each length weighted by how often it occurs, $\bar L=\sum_i p_i\ell_i$ (this is the expectation of Volume~2, Chapter~18). Step by step:
+\begin{equation}
+  \bar L=\tfrac12(1)+\tfrac14(2)+\tfrac18(3)+\tfrac18(3)=0.5+0.5+0.375+0.375=1.75\ \text{bits per report}.
+  \label{eq:wh-avg}
+\end{equation}
+So $1000$ reports need $1750$ bits instead of $2000$ (lab), a saving of $250/2000=12.5\%$. The decoder reads from left to right: no codeword is the beginning of another, so \texttt{0\,110\,10\,0} can only mean sunny, rainy, cloudy, sunny.
+
+\paragraph{Could we do better?} The \emph{entropy} of the source, $\Ent=\sum_i p_i\log_2(1/p_i)$ (Volume~1, Chapter~3), is $1.750$ bits per report (lab). Chapter~6 proves that no code can have an average length below $\Ent$. Here $\bar L=\Ent$, so this code cannot be improved.
+
+\begin{sanitycheck}
+If the four conditions were equally likely, each $p_i=\tfrac14$ and $\Ent=\log_2 4=2$ bits: the bound says nothing can beat the fixed-length code. Using the same table with probabilities $\tfrac14$ each, $\bar L=\tfrac14(1+2+3+3)=2.25>2$: the variable-length code is \emph{worse} than the fixed one. \emph{The bound and the arithmetic agree.} A variable-length code only helps when the probabilities are unequal.
+\end{sanitycheck}
+
+\begin{keyresult}
+\textbf{Efficiency.} Rare messages can be given long codewords and common ones short codewords; the average length cannot go below the entropy $\Ent$ of the source (proved in Chapter~6). For the weather source, $2\to1.75$ bits per report.
+\end{keyresult}
+
+\section{Problem Two: Noise Flips Bits}
+\label{sec:wh-reliability}
+
+\paragraph{The problem it solves.} Even a perfectly compressed message is useless if the bits arrive wrong. We need to know how often bits are wrong, and what can be done about it.
+
+\paragraph{The binary symmetric channel.} A \emph{binary symmetric channel} (BSC) flips each transmitted bit independently with probability $p$, the \emph{crossover probability} (Volume~2, Chapter~16). It is the simplest model of the equivalent digital channel in \cref{fig:wh-chain}. Take $p=0.1$. If $1000$ bits are sent, the expected number of errors is $np=1000\times0.1=100$; one lab run with a fixed random seed gave $95$. A packet of $n$ bits arrives intact with probability $(1-p)^{n}$; for the $8$ bits of a byte this is $0.9^{8}=0.4305$, and for $1000$ bits it is $0.9^{1000}=1.7\times10^{-46}$, which is zero for every practical purpose.
+
+\paragraph{Where $p$ comes from.} For binary antipodal signalling in Gaussian noise, Volume~2, Chapter~19 gave $p=Q(\sqrt{\mathrm{SNR}})$. To make $p=0.1$ the lab finds $Q$'s argument to be $1.282$, so $\mathrm{SNR}=1.282^{2}=1.642=2.15$ dB. To make $p=10^{-3}$ it needs an argument $3.090$ and $\mathrm{SNR}=9.55=9.80$ dB. Cutting the error probability one hundredfold by \emph{power alone} costs $9.80-2.15=7.65$ dB, a factor $9.55/1.642=5.8$ in power. Raising power is one way to buy reliability; it is expensive, and in a regulated or battery-powered system often impossible. The alternative is to add redundancy.
+
+\section{Buying Reliability with Redundancy: the Repetition Code}
+\label{sec:wh-repetition}
+
+\paragraph{The problem it solves.} We want fewer errors without changing the channel. The simplest idea is to send each bit several times.
+
+\paragraph{The code.} An \emph{$n$-fold repetition code} (with $n$ odd) sends each message bit $n$ times, and the decoder takes a \emph{majority vote} over the $n$ received copies. Its rate is $R=1/n$ message bit per channel use.
+
+\paragraph{Error probability, derived.} The vote is wrong when more than half of the $n$ copies are flipped, that is, when $k\ge(n+1)/2$ flips occur. Flips are independent, each with probability $p$, so the number of flips is binomial (Volume~2, Chapter~17) and
+\begin{equation}
+  \Pe(n)=\sum_{k=(n+1)/2}^{n}\binom nk\,p^{k}(1-p)^{n-k}.
+  \label{eq:wh-rep}
+\end{equation}
+For $n=3$ the terms are $k=2$ and $k=3$: $\Pe(3)=3p^{2}(1-p)+p^{3}$, which for $p=0.1$ is $3(0.01)(0.9)+0.001=0.028$. For $n=5$, $p=0.1$: $\binom53(0.1)^3(0.9)^2+\binom54(0.1)^4(0.9)+(0.1)^5=0.0081+0.00045+0.00001=0.00856$.
+
+\begin{table}[H]
+\centering
+\caption{Repetition codes on a BSC with $p=0.1$. ``Simulated'' uses $200\,000$ trials per row (lab).}
+\label{tab:wh-rep}
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+$n$ & Rate $R=1/n$ & Exact $\Pe$ \cref{eq:wh-rep} & Simulated $\Pe$ \\
+\midrule
+ 1 & 1.0000 & 0.100000 & 0.099135 \\
+ 3 & 0.3333 & 0.028000 & 0.028195 \\
+ 5 & 0.2000 & 0.008560 & 0.008785 \\
+ 7 & 0.1429 & 0.002728 & 0.002605 \\
+ 9 & 0.1111 & 0.000891 & 0.000850 \\
+11 & 0.0909 & 0.000296 & 0.000305 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{sanitycheck}
+Limiting cases of \cref{eq:wh-rep}: $n=1$ gives $\Pe=p$, an uncoded bit. For $p=\tfrac12$ and $n=3$: $3\cdot\tfrac14\cdot\tfrac12+\tfrac18=\tfrac12$, as it must be, because a channel that outputs a fair coin toss carries nothing and repetition cannot create information. The simulated column in \cref{tab:wh-rep} agrees with the exact column to within the random scatter of $200\,000$ trials (for example $0.028195$ against $0.028000$).
+\end{sanitycheck}
+
+\paragraph{The price.} The error probability falls from $0.1$ to $8.9\times10^{-4}$ with $n=9$, but the rate falls to $1/9=0.111$: sending $1000$ message bits now takes $9000$ channel uses. \Cref{fig:wh-tradeoff} plots the trade. Every added copy lowers $\Pe$ and lowers $R$. To get $\Pe\to0$ the repetition code needs $n\to\infty$, so $R\to0$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=0.85\textwidth,height=6.2cm,
+  xlabel={rate $R$ (message bits per channel use)},ylabel={error probability $\Pe$},
+  xmin=0,xmax=1.05,ymin=1e-4,ymax=1,grid=both,xtick={0,0.2,0.4,0.6,0.8,1}]
+\fill[green!10] (axis cs:0,1e-4) rectangle (axis cs:0.531,1);
+\addplot[thick,mark=*,blue!70!black] coordinates {(1,0.1) (0.3333,0.028) (0.2,0.00856) (0.1429,0.002728) (0.1111,0.000891) (0.0909,0.000296)};
+\addplot[thick,dashed,red!70!black] coordinates {(0.531,1e-4) (0.531,1)};
+\node[font=\scriptsize,anchor=south west] at (axis cs:0.97,0.12) {$n=1$};
+\node[font=\scriptsize,anchor=west] at (axis cs:0.37,0.028) {$n=3$};
+\node[font=\scriptsize,anchor=west] at (axis cs:0.24,0.0086) {$n=5$};
+\node[font=\scriptsize,anchor=west] at (axis cs:0.175,0.0027) {$n=7$};
+\node[font=\scriptsize,anchor=west] at (axis cs:0.145,0.00089) {$n=9$};
+\node[font=\scriptsize,anchor=west] at (axis cs:0.12,0.00031) {$n=11$};
+\node[font=\scriptsize,red!70!black,anchor=south west,align=left] at (axis cs:0.55,0.002) {capacity\\$C=0.531$};
+\node[font=\scriptsize,green!40!black,align=center] at (axis cs:0.40,0.0008) {rates below $C$:\\$\Pe$ can be made\\as small as we like};
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Repetition codes on a BSC with $p=0.1$ (blue). Every point has a low rate for its error probability. Shannon's theorem (quoted without proof, Chapter~13) says that rates anywhere in the green region, up to the capacity $C=0.531$ (red dashed line), can reach any small $\Pe$ with a cleverer code.}
+\label{fig:wh-tradeoff}
+\end{figure}
+
+\begin{commonmistake}
+Do not conclude that reliability must always cost rate in this way. The trade in \cref{fig:wh-tradeoff} belongs to the \emph{repetition code}, which is a very poor code. It adds redundancy without structure: all the extra bits repeat the same one bit. Shannon's discovery, next, is that better codes can keep a substantial rate and still drive $\Pe$ towards zero.
+\end{commonmistake}
+
+\section{Shannon's Answer: Two Limits}
+\label{sec:wh-shannon}
+
+\paragraph{The problem it solves.} We have two engineering trade-offs, compress more or protect more, and no idea how far each can be pushed. Claude Shannon's 1948 paper \citep{shannon1948} gave both limits as numbers.
+
+\paragraph{The source limit.} The entropy $\Ent$ of a source is the least average number of bits per symbol that any code can achieve. For the weather source it is $1.75$ bits (Chapter~6 proves the limit; Chapter~7 and Chapter~8 show codes that approach it).
+
+\paragraph{The channel limit.} The \emph{capacity} $\ChanCap$ of a channel is the largest rate at which message bits can cross it with an error probability as small as we please. For the BSC, Chapter~12 derives
+\begin{equation}
+  \ChanCap=1-\Hb(p),\qquad \Hb(p)=-p\log_2p-(1-p)\log_2(1-p),
+  \label{eq:wh-cap}
+\end{equation}
+where $\Hb(p)$ is the \emph{binary entropy function} of Chapter~3. For $p=0.1$, $\Hb(0.1)=0.4690$ and $\ChanCap=0.5310$ bit per channel use (lab).
+
+\begin{keyresult}
+\textbf{Shannon's noisy channel coding theorem} (quoted without proof; the idea is in Chapter~13). For a channel of capacity $\ChanCap$: for every rate $R<\ChanCap$ and every $\varepsilon>0$ there is a code of rate $R$ whose error probability is below $\varepsilon$; for $R>\ChanCap$ the error probability cannot be made small by any code.
+\end{keyresult}
+
+\paragraph{A counting argument for why the limit is $1-\Hb(p)$.} (This is intuition, not a proof.) In $n$ uses of the BSC, about $np$ bits are flipped. Chapter~6 shows that the number of different flip patterns with about $np$ flips is close to $2^{n\Hb(p)}$; for $n=100$ and $p=0.1$ that is about $2^{46.9}$ (lab of Chapter~6). A decoder that must tell all of these patterns apart needs at least $\log_2 2^{n\Hb(p)}=n\Hb(p)$ check bits among the $n$ transmitted bits. That leaves at most $n-n\Hb(p)$ bits for the message, so $R\le1-\Hb(p)$, which is \cref{eq:wh-cap}. Here: at most $100-46.9=53.1$ message bits per $100$ uses, a rate $0.531$.
+
+\paragraph{Comparison with repetition.} To reach $\Pe<10^{-3}$ on this channel the repetition code needs $n=9$ (Table~\ref{tab:wh-rep}): rate $0.1111$. The capacity is $0.5310/0.1111=4.78$ times higher. Sending $1000$ message bits takes $9000$ uses with repetition but only about $1000/0.531=1883$ uses at the best possible rate (lab). Closing this gap is the subject of Parts~IV to VI.
+
+\begin{sanitycheck}
+At $p=0$ \cref{eq:wh-cap} gives $\ChanCap=1$: a clean channel carries one bit per use. At $p=\tfrac12$ it gives $\ChanCap=1-1=0$: the output is independent of the input, so nothing can cross. Both limits are reasonable. Also $\ChanCap(p)=\ChanCap(1-p)$, because a channel that flips nearly every bit is as useful as one that flips almost none (just invert the output).
+\end{sanitycheck}
+
+\begin{chemlens}
+Capacity is like the maximum throughput of a pipe: pushing more than $\ChanCap$ bits per use through the channel does not fail gracefully, it fails at once. Entropy is like the stoichiometric minimum of a reaction, the least material any process must supply. A repetition code resembles passing a stream through the same purification stage again and again: purity improves, throughput drops. Where the analogy fails: in a plant, purity beyond a point costs more energy per unit of product without end, whereas Shannon's theorem promises arbitrarily high ``purity'' at a fixed non-zero throughput, with only the \emph{size of the equipment} (the block length) growing.
+\end{chemlens}
+
+\paragraph{Separation.} Because the two limits are separate numbers, one for the source and one for the channel, a system can be built in two independent stages joined by a bit stream, exactly as in \cref{fig:wh-chain}. For a single link and long blocks this loses nothing (quoted without proof; Chapter~13 discusses it). Short blocks and tight delay limits, as in some real systems, do lose something, which later chapters mention.
+
+\section{A Map of the Volume}
+\label{sec:wh-roadmap}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[part/.style={draw=blue!50!black,fill=blue!6,rounded corners=2pt,minimum width=3.3cm,minimum height=1.3cm,align=center,font=\scriptsize,text width=3.1cm}]
+\node[part] (p1) at (0,0) {\textbf{I} Measuring information\\Ch.~1--5};
+\node[part] (p2) at (3.7,0) {\textbf{II} Source coding\\Ch.~6--9};
+\node[part] (p3) at (7.4,0) {\textbf{III} Channels and capacity\\Ch.~10--13};
+\node[part,fill=orange!12,draw=orange!60!black] (p4) at (11.1,0) {\textbf{IV} Block codes\\Ch.~14--24};
+\node[part,fill=orange!12,draw=orange!60!black] (p5) at (11.1,-2) {\textbf{V} Convolutional codes\\Ch.~25--29};
+\node[part,fill=orange!12,draw=orange!60!black] (p6) at (7.4,-2) {\textbf{VI} Capacity-approaching codes\\Ch.~30--35};
+\node[part,fill=green!9,draw=green!40!black] (p7) at (3.7,-2) {\textbf{VII} Codes in systems\\Ch.~36--40};
+\draw[flow] (p1) -- (p2);
+\draw[flow] (p2) -- (p3);
+\draw[flow] (p3) -- (p4);
+\draw[flow] (p4) -- (p5);
+\draw[flow] (p5) -- (p6);
+\draw[flow] (p6) -- (p7);
+\end{tikzpicture}
+\caption{Reading order. Blue: the limits (information theory). Orange: the codes (error-control coding). Green: using them in real systems.}
+\label{fig:wh-roadmap}
+\end{figure}
+
+Parts~I to III say what is possible. Parts~IV to VI show codes that get closer and closer to the limit, in historical order: Hamming's single-error-correcting codes \citep{hamming1950}, algebraic codes (cyclic, BCH, Reed-Solomon), convolutional codes with the Viterbi algorithm, and the capacity-approaching turbo, LDPC and polar codes. Part~VII puts them into complete links.
+
+\begin{techstatus}
+\textbf{Published standard.} The fifth-generation mobile standard 5G NR (3GPP Release~15 and later) uses LDPC codes for user data and polar codes for most control information, both met in Part~VI. Chapter~40 states the details with dates; Volume~8 shows how they sit inside the cellular system.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:wh-lab}
+
+The lab computes the weather-source saving, simulates a BSC and the repetition codes of \cref{tab:wh-rep}, evaluates the capacity \cref{eq:wh-cap}, and converts error probabilities to the SNR of Volume~2.
+
+\lstinputlisting[caption={Entropy saving, the repetition code and the BSC capacity.},label={lst:wh-lab}]{code/ch01_why_info_theory.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+entropy of the weather source = 1.750 bit/report; fixed code = 2 bit/report
+1000 reports: fixed code 2000 bit, entropy limit 1750 bit
+BSC p = 0.1: 1000 bits sent uncoded, expected errors 100, simulated 95
+n  rate=1/n  exact Pe     simulated Pe
+1    1.0000  0.100000   0.099135
+3    0.3333  0.028000   0.028195
+5    0.2000  0.008560   0.008785
+7    0.1429  0.002728   0.002605
+9    0.1111  0.000891   0.000850
+11   0.0909  0.000296   0.000305
+capacity of BSC(0.1) = 1 - H(0.1) = 0.5310 bit per channel use
+smallest odd n with Pe < 1e-3: n = 9, rate 0.1111, Pe = 0.000891
+capacity is 4.78 times that rate
+1000 message bits need 9000 channel uses with repetition,
+but about 1883 uses at the best possible rate
+BER 0.1: Q argument 1.282, SNR 1.642 = 2.15 dB
+BER 0.001: Q argument 3.090, SNR 9.550 = 9.80 dB
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item A link has two problems: too many bits (efficiency) and wrong bits (reliability). Source coding attacks the first, channel coding the second.
+    \item Variable-length codes lower the average length when probabilities are unequal; the weather source goes from $2$ to $1.75$ bits per report, which is its entropy.
+    \item An $n$-fold repetition code has rate $1/n$ and $\Pe=\sum_{k>(n-1)/2}\binom nk p^{k}(1-p)^{n-k}$; at $p=0.1$, $n=9$ gives $\Pe=8.9\times10^{-4}$ at rate $0.111$.
+    \item Shannon: the capacity of a BSC is $1-\Hb(p)$ ($0.531$ for $p=0.1$), and any rate below it can reach arbitrarily small $\Pe$ (quoted without proof).
+    \item Repetition is far from this limit; the rest of the volume shows how to get close.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] The weather source of Table~\ref{tab:wh-weather} produces $4000$ reports. How many bits are needed with the fixed-length code and with the variable-length code?
+
+\exercise[Warm-up] A BSC has $p=0.05$. How many bit errors are expected in $2000$ transmitted bits?
+
+\exercise[Calculation] Find the error probability of the $3$-fold repetition code for $p=0.05$.
+
+\exercise[Calculation] Find the error probability of the $5$-fold repetition code for $p=0.1$ using \cref{eq:wh-rep}, and compare it with the lab.
+
+\exercise[Calculation] Compute the capacity of a BSC with $p=0.05$ and the least number of channel uses needed to send $1000$ message bits reliably.
+
+\exercise[Calculation] What is the smallest odd $n$ for which the repetition code on the $p=0.1$ BSC has $\Pe<10^{-4}$? What are its rate, and the ratio of the capacity to that rate?
+
+\exercise[Concept] Classify each as source coding or channel coding: a ZIP file, a parity bit, Huffman coding, a Hamming code, run-length encoding, a repetition code, a turbo code.
+
+\exercise[Concept] Why can a repetition code not approach the capacity of the BSC, however large $n$ is?
+
+\exercise[Concept] Show that for $p=\tfrac12$ the capacity is zero, and explain in words why repeating each bit does not help.
+
+\exercise[Lab] Change $p$ to $0.2$ in the lab. Find the smallest odd $n$ with $\Pe<10^{-3}$, its rate, the capacity, and their ratio.
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{1.1:} Fixed: $4000\times2=8000$ bits. Variable: $4000\times1.75=7000$ bits, a saving of $1000$ bits ($12.5\%$).
+
+\textbf{1.2:} $2000\times0.05=100$ errors.
+
+\textbf{1.3:} $\Pe=3(0.05)^{2}(0.95)+(0.05)^{3}=0.007125+0.000125=0.00725$.
+
+\textbf{1.4:} $\Pe=10(0.1)^{3}(0.9)^{2}+5(0.1)^{4}(0.9)+(0.1)^{5}=0.0081+0.00045+0.00001=0.00856$, the same as the lab ($0.008560$).
+
+\textbf{1.5:} $\Hb(0.05)=0.2864$, so $\ChanCap=0.7136$ bit per use. At least $1000/0.7136=1401.3$, so $1402$ uses.
+
+\textbf{1.6:} $n=13$, with $\Pe=9.93\times10^{-5}$ (and $n=11$ gives $2.96\times10^{-4}$, too large). Rate $1/13=0.0769$; $0.531/0.0769=6.9$.
+
+\textbf{1.7:} Source coding: ZIP file, Huffman coding, run-length encoding. Channel coding: parity bit, Hamming code, repetition code, turbo code.
+
+\textbf{1.8:} A repetition code of block length $n$ has rate exactly $1/n$. Driving $\Pe\to0$ needs $n\to\infty$, so $R\to0$, far below $\ChanCap\approx0.53$. Capacity-approaching codes spread the redundancy over combinations of many message bits, so each check bit protects many message bits at once.
+
+\textbf{1.9:} $\ChanCap=1-\Hb(\tfrac12)=1-1=0$. When $p=\tfrac12$ each output bit is a fair coin toss, independent of the input, so every copy is equally useless; the majority of useless copies is useless too (the sanity check in Section~\ref{sec:wh-repetition} gave $\Pe=\tfrac12$).
+
+\textbf{1.10:} $n=21$, $\Pe=9.70\times10^{-4}$, rate $1/21=0.0476$. $\Hb(0.2)=0.7219$, $\ChanCap=0.2781$; the ratio is $0.2781\times21=5.84$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Shannon's original paper \citep{shannon1948}, reprinted with a non-technical introduction as \citet{shannonweaver1949}, is still readable. Modern introductions are \citet{cover2006} and \citet{mackay2003}. Hamming's paper \citep{hamming1950} is the origin of error-correcting codes and is the subject of Chapter~20. Chapter~2 begins the careful measurement of information.

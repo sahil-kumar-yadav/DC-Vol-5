@@ -1,0 +1,288 @@
+\chapter{Joint and Conditional Entropy}
+\label{ch:joint-and-conditional-entropy}
+
+\begin{prerequisites}
+Chapter~\ref{ch:entropy} (entropy, $\Hb$); Volume~2, Chapter~16 (joint, marginal and conditional probability, Bayes' rule) and Chapter~18 (expectation).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Compute the marginals, the joint entropy $\Ent(X,Y)$ and the conditional entropies $\Ent(Y\mid X)$ and $\Ent(X\mid Y)$ from a $2\times2$ table.
+    \item Derive and use the chain rule $\Ent(X,Y)=\Ent(X)+\Ent(Y\mid X)$.
+    \item Identify the independent case and the deterministic case.
+    \item Explain why conditioning lowers entropy on average, yet one particular observation can raise it.
+    \item Compute the joint and conditional entropies of a binary symmetric channel.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Two Variables at Once}
+\label{sec:je-motivation}
+
+\paragraph{The problem it solves.} A communication link has two ends. The sent symbol $X$ and the received symbol $Y$ are related by the channel. Chapter~\ref{ch:entropy} measured the uncertainty in one variable. To describe a channel we need the uncertainty in two variables together, and the uncertainty that remains in one after seeing the other. That leftover is exactly what noise has destroyed.
+
+\paragraph{Terms.} The \emph{joint probability} $p(x,y)$ is the probability that $X=x$ and $Y=y$ both occur. The \emph{marginal probabilities} are $p(x)=\sum_yp(x,y)$ and $p(y)=\sum_xp(x,y)$: the row and column sums of the table of joint probabilities. The \emph{conditional probability} is $p(y\mid x)=p(x,y)/p(x)$ (Volume~2, Chapter~16).
+
+\paragraph{A running example.} Let $X=0$ mean ``dry day'' and $X=1$ ``wet day'', and $Y=0$ ``no umbrella'' and $Y=1$ ``umbrella''. The joint probabilities are in \cref{fig:je-table}; the marginals are $p(x)=(0.4,\,0.6)$ and $p(y)=(0.5,\,0.5)$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[cell/.style={minimum width=2.2cm,minimum height=1cm,draw,font=\small}]
+\node[cell,fill=blue!30] at (0,0) {$0.30$};
+\node[cell,fill=blue!12] at (2.2,0) {$0.10$};
+\node[cell,fill=blue!20] at (0,-1) {$0.20$};
+\node[cell,fill=blue!45] at (2.2,-1) {$0.40$};
+\node[cell,fill=gray!15] at (4.4,0) {$0.40$};
+\node[cell,fill=gray!15] at (4.4,-1) {$0.60$};
+\node[cell,fill=gray!15] at (0,-2) {$0.50$};
+\node[cell,fill=gray!15] at (2.2,-2) {$0.50$};
+\node[font=\scriptsize,align=center] at (0,0.85) {$y=0$\\no umbrella};
+\node[font=\scriptsize,align=center] at (2.2,0.85) {$y=1$\\umbrella};
+\node[font=\scriptsize,align=center] at (4.4,0.85) {$p(x)$};
+\node[font=\scriptsize,anchor=east] at (-1.2,0) {$x=0$ (dry)};
+\node[font=\scriptsize,anchor=east] at (-1.2,-1) {$x=1$ (wet)};
+\node[font=\scriptsize,anchor=east] at (-1.2,-2) {$p(y)$};
+\end{tikzpicture}
+\caption{A joint distribution $p(x,y)$ (blue cells) with its marginals (grey). Rows sum to $p(x)$, columns to $p(y)$, and all four joint entries sum to $1$.}
+\label{fig:je-table}
+\end{figure}
+
+\section{Joint Entropy}
+\label{sec:je-joint}
+
+\begin{definition}[Joint entropy]
+The \emph{joint entropy} of $X$ and $Y$ is the entropy of the pair, treated as one source with $|\mathcal X||\mathcal Y|$ outcomes:
+\begin{equation}
+  \Ent(X,Y)=-\sum_x\sum_yp(x,y)\log_2p(x,y).
+  \label{eq:je-joint}
+\end{equation}
+\end{definition}
+
+For \cref{fig:je-table}, the four probabilities $0.30,\,0.10,\,0.20,\,0.40$ give $\Ent(X,Y)=1.8464$ bits. The marginal entropies are $\Ent(X)=\Hb(0.4)=0.9710$ and $\Ent(Y)=\Hb(0.5)=1.0000$ (lab). Note that $\Ent(X,Y)=1.8464<\Ent(X)+\Ent(Y)=1.9710$: the two variables are not independent, so the pair is less uncertain than the sum.
+
+\section{Conditional Entropy}
+\label{sec:je-conditional}
+
+\paragraph{The problem it solves.} If we know $Y=y$, how uncertain is $X$ still? Averaged over all $y$ this is the average amount of uncertainty about the sent symbol that remains after the receiver has looked at the output.
+
+\paragraph{Given one value.} Fix $y$. The conditional probabilities $p(x\mid y)$ form a probability distribution on $x$, so it has an entropy $\Ent(X\mid Y=y)=-\sum_xp(x\mid y)\log_2p(x\mid y)$.
+
+\begin{definition}[Conditional entropy]
+The \emph{conditional entropy} of $X$ given $Y$ is the average of $\Ent(X\mid Y=y)$ over $y$:
+\begin{equation}
+  \Ent(X\mid Y)=\sum_yp(y)\,\Ent(X\mid Y=y)=-\sum_x\sum_yp(x,y)\log_2p(x\mid y).
+  \label{eq:je-cond}
+\end{equation}
+The second form follows because $p(y)p(x\mid y)=p(x,y)$.
+\end{definition}
+
+\paragraph{Numerical example.} For the table of \cref{fig:je-table}: given $y=0$ the column $(0.30,0.20)$ renormalised by $p(y{=}0)=0.5$ is $(0.6,0.4)$, so $\Ent(X\mid Y{=}0)=\Hb(0.4)=0.9710$. Given $y=1$ the column $(0.10,0.40)$ gives $(0.2,0.8)$ and $\Ent(X\mid Y{=}1)=\Hb(0.2)=0.7219$. Averaging,
+\[
+  \Ent(X\mid Y)=0.5(0.9710)+0.5(0.7219)=0.4855+0.3610=0.8464\ \text{bits}.
+\]
+In the other direction, given a dry day the row $(0.30,0.10)$ gives $(0.75,0.25)$, $\Ent=0.8113$; given a wet day $(0.20,0.40)\to(\tfrac13,\tfrac23)$, $\Ent=0.9183$. So $\Ent(Y\mid X)=0.4(0.8113)+0.6(0.9183)=0.3245+0.5510=0.8755$ bits (lab). Note $\Ent(X\mid Y)\ne\Ent(Y\mid X)$.
+
+\begin{commonmistake}
+$\Ent(X\mid Y)$ is an \emph{average over $y$}, not the entropy given one particular $y$. And it is not symmetric: $0.8464\ne0.8755$ above. (The two agree for a symmetric channel with uniform input, as the BSC example below shows.)
+\end{commonmistake}
+
+\section{The Chain Rule}
+\label{sec:je-chain}
+
+\paragraph{The problem it solves.} Joint entropy can be computed in two stages: first $X$, then what is left of $Y$. This breaks hard problems into easy ones and will be used in every later chapter.
+
+\paragraph{Derivation.} Since $p(x,y)=p(x)\,p(y\mid x)$, take logs: $\log_2p(x,y)=\log_2p(x)+\log_2p(y\mid x)$. Insert in \cref{eq:je-joint}:
+\begin{align*}
+  \Ent(X,Y)&=-\sum_x\sum_yp(x,y)\log_2p(x)-\sum_x\sum_yp(x,y)\log_2p(y\mid x)&&\text{split log}\\
+  &=-\sum_xp(x)\log_2p(x)-\sum_x\sum_yp(x,y)\log_2p(y\mid x)&&\textstyle\sum_yp(x,y)=p(x)\\
+  &=\Ent(X)+\Ent(Y\mid X)&&\text{definitions.}
+\end{align*}
+\begin{equation}
+  \Ent(X,Y)=\Ent(X)+\Ent(Y\mid X)=\Ent(Y)+\Ent(X\mid Y).
+  \label{eq:je-chain}
+\end{equation}
+The second form follows by swapping the roles of $X$ and $Y$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[leaf/.style={draw,rounded corners,fill=green!10,font=\small,minimum width=2.6cm},nd/.style={draw,circle,inner sep=1.5pt,fill=white},ed/.style={-{Stealth[length=1.8mm]},font=\scriptsize}]
+\node[nd] (r) at (0,0) {};
+\node[nd] (n0) at (3.4,1.6) {};
+\node[nd] (n1) at (3.4,-1.6) {};
+\node[leaf] (l00) at (7.4,2.4) {$y=0$: $0.30$};
+\node[leaf] (l01) at (7.4,0.8) {$y=1$: $0.10$};
+\node[leaf] (l10) at (7.4,-0.8) {$y=0$: $0.20$};
+\node[leaf] (l11) at (7.4,-2.4) {$y=1$: $0.40$};
+\draw[ed] (r) -- node[above,sloped] {$x=0$: $0.4$} (n0);
+\draw[ed] (r) -- node[below,sloped] {$x=1$: $0.6$} (n1);
+\draw[ed] (n0) -- node[above,sloped] {$0.75$} (l00);
+\draw[ed] (n0) -- node[below,sloped] {$0.25$} (l01);
+\draw[ed] (n1) -- node[above,sloped] {$\tfrac13$} (l10);
+\draw[ed] (n1) -- node[below,sloped] {$\tfrac23$} (l11);
+\end{tikzpicture}
+\caption{The chain rule as a tree. The first fork chooses $x$ with probability $p(x)$; the second fork chooses $y$ with probability $p(y\mid x)$; the leaf holds the product $p(x,y)$. The entropy of the first fork is $\Ent(X)$; the second, averaged over the first, is $\Ent(Y\mid X)$.}
+\label{fig:je-tree}
+\end{figure}
+
+\paragraph{Check by numbers.} $\Ent(X)+\Ent(Y\mid X)=0.9710+0.8755=1.8464$ and $\Ent(Y)+\Ent(X\mid Y)=1.0000+0.8464=1.8464$ (lab), equal to $\Ent(X,Y)$. \emph{Agreed.} Applying \cref{eq:je-chain} twice gives, for three variables, $\Ent(X,Y,Z)=\Ent(X)+\Ent(Y\mid X)+\Ent(Z\mid X,Y)$, which is the form used for sequences.
+
+\begin{keyresult}
+\textbf{Chain rule.} $\Ent(X,Y)=\Ent(X)+\Ent(Y\mid X)=\Ent(Y)+\Ent(X\mid Y)$. Uncertainty about a pair equals uncertainty about the first, plus what remains about the second once the first is known.
+\end{keyresult}
+
+\section{Extreme Cases}
+\label{sec:je-extremes}
+
+\paragraph{Independent variables.} If $p(x,y)=p(x)p(y)$ then $p(y\mid x)=p(y)$, so $\Ent(Y\mid X)=\Ent(Y)$ and $\Ent(X,Y)=\Ent(X)+\Ent(Y)$. For $p(x)=(0.4,0.6)$, $p(y)=(0.5,0.5)$ the lab gives $\Ent(X,Y)=1.9710=0.9710+1.0000$. Knowing $X$ tells nothing about $Y$.
+
+\paragraph{Identical variables.} If $Y=X$ then $p(y\mid x)$ is $1$ for $y=x$ and $0$ otherwise, every term in \cref{eq:je-cond} is zero, and $\Ent(Y\mid X)=\Ent(X\mid Y)=0$; the lab confirms $0.0000$ and $\Ent(X,Y)=\Ent(X)=0.9710$. Knowing one tells everything about the other.
+
+\section{Conditioning Reduces Entropy, on Average}
+\label{sec:je-reduces}
+
+\paragraph{The claim.} $\Ent(X\mid Y)\le\Ent(X)$, with equality only when $X$ and $Y$ are independent. In the table: $0.8464\le0.9710$. The proof is a one-line consequence of the next chapter (Chapter~\ref{ch:mutual-information}, \cref{eq:mi-nonneg}), so it is not repeated here.
+
+\paragraph{A subtlety.} The inequality holds on \emph{average}. One particular observation can \emph{increase} the uncertainty. Take $X\in\{0,1\}$ with $p(x)=(0.9,0.1)$, so $\Ent(X)=0.4690$. Let $Y$ take the value $a$ with probability $0.2$, in which case $X$ is a fair coin, and $b$ with probability $0.8$, in which case $X=0$ for certain (joint probabilities $p(0,a)=0.1$, $p(1,a)=0.1$, $p(0,b)=0.8$, $p(1,b)=0$; the marginal of $X$ is then $0.9,\,0.1$ as required). Then $\Ent(X\mid Y{=}a)=1.0000>0.4690$, but $\Ent(X\mid Y{=}b)=0$, and the average is $\Ent(X\mid Y)=0.2(1)+0.8(0)=0.2000<0.4690$ (lab). Seeing $a$ made us less sure; but $a$ is rare, and the common outcome $b$ settles everything.
+
+\begin{sanitycheck}
+Three consistency checks on the table: (i) $\Ent(X\mid Y)\le\Ent(X)$ ($0.8464\le0.9710$) and $\Ent(Y\mid X)\le\Ent(Y)$ ($0.8755\le1.0000$); (ii) $\Ent(X,Y)\le\Ent(X)+\Ent(Y)$ ($1.8464\le1.9710$); (iii) $\Ent(X,Y)\ge\max(\Ent(X),\Ent(Y))$ ($1.8464\ge1.0000$), as a pair has at least as much uncertainty as either part. All hold.
+\end{sanitycheck}
+
+\section{The Binary Symmetric Channel}
+\label{sec:je-bsc}
+
+\paragraph{The joint table.} Let $X$ be the sent bit with $p(x{=}0)=p(x{=}1)=\tfrac12$, and let the BSC flip it with probability $p$. Then $p(x,y)=\tfrac12(1-p)$ if $y=x$ and $\tfrac12p$ if $y\ne x$. For $p=0.1$ the four entries are $0.45,\,0.05,\,0.05,\,0.45$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth,node distance=2.4cm]
+\node[circle,draw,minimum size=8mm] (x0) at (0,1) {$0$};
+\node[circle,draw,minimum size=8mm] (x1) at (0,-1) {$1$};
+\node[circle,draw,minimum size=8mm] (y0) at (4,1) {$0$};
+\node[circle,draw,minimum size=8mm] (y1) at (4,-1) {$1$};
+\draw[->,thick] (x0) -- node[above,font=\scriptsize] {$1-p$} (y0);
+\draw[->,thick] (x1) -- node[below,font=\scriptsize] {$1-p$} (y1);
+\draw[->,thick,red!70!black] (x0) -- node[pos=0.13,above,font=\small,sloped] {$p$} (y1);
+\draw[->,thick,red!70!black] (x1) -- node[pos=0.13,below,font=\small,sloped] {$p$} (y0);
+\node[font=\small] at (0,2) {input $X$};
+\node[font=\small] at (4,2) {output $Y$};
+\end{tikzpicture}
+\caption{Binary symmetric channel: each bit is received correctly with probability $1-p$ and flipped (red) with probability $p$.}
+\label{fig:je-bsc}
+\end{figure}
+
+\paragraph{Entropies.} Since $p(y\mid x)$ is $1-p$ or $p$ for every $x$, $\Ent(Y\mid X{=}x)=\Hb(p)$ for both inputs, so $\Ent(Y\mid X)=\Hb(p)$: this is the \emph{noise entropy}, the uncertainty the channel adds even when the input is known. The marginal of $Y$ is also uniform, so $\Ent(Y)=1$. By the chain rule
+\begin{equation}
+  \Ent(X,Y)=\Ent(X)+\Ent(Y\mid X)=1+\Hb(p).
+  \label{eq:je-bsc}
+\end{equation}
+For $p=0.1$: $\Ent(X,Y)=1+0.4690=1.4690$, $\Ent(Y\mid X)=0.4690$, and by symmetry $\Ent(X\mid Y)=1.4690-1=0.4690$ (lab). The quantity $\Ent(X\mid Y)$ is called the \emph{equivocation}: how uncertain the receiver remains about what was sent. A good channel has small equivocation. The amount by which the output \emph{reduces} the uncertainty is the mutual information, $\Ent(X)-\Ent(X\mid Y)=1-0.4690=0.5310$ bit. That is the capacity of this channel (derived in Chapter~12), and it matches the figure found in Chapter~\ref{ch:why-information-theory-is-needed}.
+
+\begin{chemlens}
+Think of $Y$ as a sensor reading and $X$ as the true state of a process stream. $\Ent(X\mid Y)$ is the uncertainty about the state that survives the measurement. Where the analogy fails: a sensor has a continuous error, whereas here the joint table is discrete, and the conditional entropy depends on the \emph{prior} $p(x)$ as well as on the sensor, not on the sensor alone.
+\end{chemlens}
+
+\section{Two Dice}
+\label{sec:je-dice}
+
+Roll two fair dice; let $X$ be the first and $S$ the sum. Given $X=x$, the sum is $x+(\text{second die})$, which is uniform over six values, so $\Ent(S\mid X)=\log_26=2.585$. The chain rule gives $\Ent(X,S)=\Ent(X)+\Ent(S\mid X)=2.585+2.585=5.170$, which equals $\log_236$: the pair $(X,S)$ determines and is determined by the pair of dice. The sum alone has $\Ent(S)=3.2744$ (its distribution is uneven: $7$ is six times likelier than $2$), so by \cref{eq:je-chain}
+\[
+  \Ent(X\mid S)=\Ent(X,S)-\Ent(S)=5.1699-3.2744=1.8955\ \text{bits.}
+\]
+Telling you the sum removes $2.585-1.896=0.690$ bit of your uncertainty about the first die (lab).
+
+\section{A Short Computer Lab}
+\label{sec:je-lab}
+
+\lstinputlisting[caption={Joint and conditional entropy of tables, a BSC, extreme cases and two dice.},label={lst:je-lab}]{code/ch04_joint_entropy.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+table: p(x) = [0.4, 0.6], p(y) = [0.5, 0.5]
+  H(X) = 0.9710  H(Y) = 1.0000  H(X,Y) = 1.8464
+  H(Y|X) = 0.8755  H(X|Y) = 0.8464
+  chain rule: H(X)+H(Y|X) = 1.8464  H(Y)+H(X|Y) = 1.8464
+  H(X | Y=0) = H(0.6, 0.4) = 0.9710
+  H(X | Y=1) = H(0.2, 0.8) = 0.7219
+BSC(0.1), uniform input: p(x) = [0.5, 0.5], p(y) = [0.5, 0.5]
+  H(X) = 1.0000  H(Y) = 1.0000  H(X,Y) = 1.4690
+  H(Y|X) = 0.4690  H(X|Y) = 0.4690
+  chain rule: H(X)+H(Y|X) = 1.4690  H(Y)+H(X|Y) = 1.4690
+  H(0.1) = 0.4690, so H(X,Y) = 1 + H(0.1) = 1.4690
+independent: p(x) = [0.4, 0.6], p(y) = [0.5, 0.5]
+  H(X) = 0.9710  H(Y) = 1.0000  H(X,Y) = 1.9710
+  H(Y|X) = 1.0000  H(X|Y) = 0.9710
+  chain rule: H(X)+H(Y|X) = 1.9710  H(Y)+H(X|Y) = 1.9710
+Y = X: p(x) = [0.4, 0.6], p(y) = [0.4, 0.6]
+  H(X) = 0.9710  H(Y) = 0.9710  H(X,Y) = 0.9710
+  H(Y|X) = 0.0000  H(X|Y) = 0.0000
+  chain rule: H(X)+H(Y|X) = 0.9710  H(Y)+H(X|Y) = 0.9710
+mixed example: p(x) = [0.9, 0.1], p(y) = [0.2, 0.8]
+  H(X) = 0.4690  H(Y) = 0.7219  H(X,Y) = 0.9219
+  H(Y|X) = 0.4529  H(X|Y) = 0.2000
+  chain rule: H(X)+H(Y|X) = 0.9219  H(Y)+H(X|Y) = 0.9219
+  P(y=a) = 0.20; H(X | Y=a) = 1.0000; H(X | Y=b) = 0.0000
+dice: H(X) = 2.5850  H(S) = 3.2744  H(X,S) = 5.1699
+  H(S|X) = 2.5850  H(X|S) = 1.8955
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item $\Ent(X,Y)=-\sum p(x,y)\log_2p(x,y)$; the marginals are row and column sums.
+    \item $\Ent(X\mid Y)=\sum_yp(y)\Ent(X\mid Y{=}y)$ is the average uncertainty left in $X$ after seeing $Y$.
+    \item Chain rule: $\Ent(X,Y)=\Ent(X)+\Ent(Y\mid X)=\Ent(Y)+\Ent(X\mid Y)$.
+    \item Independent: $\Ent(X,Y)=\Ent(X)+\Ent(Y)$. Identical: $\Ent(X\mid Y)=0$.
+    \item On average conditioning cannot increase entropy; one observation can.
+    \item BSC, uniform input: $\Ent(Y\mid X)=\Hb(p)$ and $\Ent(X,Y)=1+\Hb(p)$.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] For the table $\bigl(\begin{smallmatrix}0.30&0.10\\0.20&0.40\end{smallmatrix}\bigr)$ find $p(x)$ and $p(y)$.
+
+\exercise[Warm-up] Find $\Ent(Y\mid X{=}0)$ for the same table.
+
+\exercise[Calculation] Find $\Ent(Y\mid X)$ for the same table from the two row entropies.
+
+\exercise[Calculation] Verify the chain rule by computing $\Ent(Y)+\Ent(X\mid Y)$.
+
+\exercise[Calculation] A BSC with $p=0.2$ has equiprobable inputs. Find $\Ent(X,Y)$ and $\Ent(X\mid Y)$.
+
+\exercise[Calculation] Let $X$ and $Y$ be independent with $p(x)=(0.4,0.6)$ and $p(y)=(0.5,0.5)$. Find $\Ent(X,Y)$ and $\Ent(X\mid Y)$.
+
+\exercise[Calculation] In the subtle example of Section~\ref{sec:je-reduces}, compute $\Ent(X)$, $\Ent(X\mid Y)$ and the joint entropy $\Ent(X,Y)$.
+
+\exercise[Concept] Show that $\Ent(X\mid X)=0$.
+
+\exercise[Concept] Is $\Ent(X\mid Y)=\Ent(Y\mid X)$ in general? Give a counter-example from this chapter and a case where equality holds.
+
+\exercise[Lab] For two dice with $S$ the sum, find $\Ent(S)$ and $\Ent(X\mid S)$, and say what $\Ent(Y_2\mid S)$ is for the second die $Y_2$.
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{4.1:} $p(x)=(0.40,0.60)$ (row sums), $p(y)=(0.50,0.50)$ (column sums).
+
+\textbf{4.2:} Row $(0.30,0.10)/0.4=(0.75,0.25)$; $\Hb(0.25)=0.25(2)+0.75(0.4150)=0.8113$ bits.
+
+\textbf{4.3:} $0.4(0.8113)+0.6(0.9183)=0.3245+0.5510=0.8755$ bits.
+
+\textbf{4.4:} $1.0000+0.8464=1.8464$, equal to $\Ent(X)+\Ent(Y\mid X)=0.9710+0.8755$.
+
+\textbf{4.5:} $\Hb(0.2)=0.7219$, so $\Ent(X,Y)=1.7219$ and $\Ent(X\mid Y)=1.7219-1=0.7219$ bits.
+
+\textbf{4.6:} $\Ent(X,Y)=0.9710+1.0000=1.9710$; $\Ent(X\mid Y)=\Ent(X)=0.9710$.
+
+\textbf{4.7:} $\Ent(X)=0.4690$; $\Ent(X\mid Y)=0.2000$; $\Ent(X,Y)=\Ent(Y)+\Ent(X\mid Y)=0.7219+0.2000=0.9219$ bits (check by chain rule the other way: $0.4690+0.4529=0.9219$).
+
+\textbf{4.8:} Given $X=x$ the value of $X$ is certain, so each $\Ent(X\mid X{=}x)=0$, and the average is $0$.
+
+\textbf{4.9:} No: in the weather table $\Ent(X\mid Y)=0.8464\ne\Ent(Y\mid X)=0.8755$. They are equal for the BSC with uniform input ($0.4690$ each), because there $\Ent(X)=\Ent(Y)$ and the chain rule gives $\Ent(X\mid Y)=\Ent(X,Y)-\Ent(Y)=\Ent(X,Y)-\Ent(X)=\Ent(Y\mid X)$.
+
+\textbf{4.10:} $\Ent(S)=3.2744$ bits; $\Ent(X\mid S)=5.1699-3.2744=1.8955$ bits. By symmetry (the two dice play identical roles) $\Ent(Y_2\mid S)=1.8955$ bits too.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Joint and conditional entropy and the chain rule are in \citet{cover2006} and \citet{shannon1948}, where $\Ent(X\mid Y)$ appears as the \emph{equivocation}. Chapter~\ref{ch:mutual-information} turns the reduction in uncertainty into mutual information.

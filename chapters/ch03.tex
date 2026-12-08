@@ -1,0 +1,339 @@
+\chapter{Entropy}
+\label{ch:entropy}
+
+\begin{prerequisites}
+Chapter~\ref{ch:self-information} (self-information); Volume~2, Chapter~5 (logarithms), Chapter~11 (derivatives, used once) and Chapter~18 (expectation). Volume~1, Chapter~3 gave a first look at entropy; this chapter proves its main properties.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Define entropy as the average self-information and compute it for small sources.
+    \item Derive the shape of the binary entropy function and locate its maximum.
+    \item Prove that $0\le\Ent(X)\le\log_2M$, with equality at the uniform distribution.
+    \item Show that the entropy of $n$ independent symbols is $n\Ent(X)$.
+    \item Use the grouping property to compute entropy in stages.
+    \item Estimate the single-letter entropy of a sample of text.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Average Surprise}
+\label{sec:en-motivation}
+
+\paragraph{The problem it solves.} Self-information is the surprise of \emph{one} event. A source produces a long stream of events, and what matters for the design of a code or a channel is the \emph{average} information per symbol. That average is the entropy; it is the least number of bits per symbol with which the source can be described (Chapter~\ref{ch:source-coding-theorem}).
+
+\begin{definition}[Entropy]
+Let $X$ be a source that takes the value $x_i$ with probability $p_i$, $i=1,\dots,M$, $\sum_ip_i=1$. Its \emph{entropy} is the expectation of the self-information,
+\begin{equation}
+  \Ent(X)=\Expect[\Info(X)]=\sum_{i=1}^{M}p_i\log_2\frac1{p_i}=-\sum_{i=1}^{M}p_i\log_2p_i\quad\text{bits per symbol.}
+  \label{eq:en-def}
+\end{equation}
+By convention a term with $p_i=0$ contributes $0$ (justified because $p\log_2(1/p)\to0$ as $p\to0$, Exercise~2.8).
+\end{definition}
+
+Entropy depends only on the list of probabilities, not on what the outcomes are called.
+
+\section{Computing Entropy}
+\label{sec:en-compute}
+
+\paragraph{The recipe.} Take each probability, multiply it by its own surprise, and add. The lab gives:
+
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Source & Probabilities & $\Ent$ (bits) \\
+\midrule
+Fair coin & $\tfrac12,\tfrac12$ & $1.0000$ \\
+Biased coin & $0.1,\,0.9$ & $0.4690$ \\
+Fair die & six times $\tfrac16$ & $2.5850$ \\
+Loaded die & $0.5$ and five times $0.1$ & $2.1610$ \\
+Weather source & $\tfrac12,\tfrac14,\tfrac18,\tfrac18$ & $1.7500$ \\
+Certain outcome & $1$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Worked arithmetic.} For the loaded die, $\Info(0.5)=1$ and $\Info(0.1)=3.3219$, so
+\[
+  \Ent=0.5(1)+5(0.1)(3.3219)=0.5+1.6610=2.1610\ \text{bits}.
+\]
+The fair die gives $6\cdot\tfrac16\log_26=\log_26=2.585$ bits. The loaded die has less entropy than the fair one by $2.585-2.161=0.424$ bit, because its outcomes are easier to guess.
+
+\paragraph{Uniform source, derived.} For $M$ equally likely outcomes, $p_i=1/M$ for each $i$, and \cref{eq:en-def} gives $\Ent=M\cdot\frac1M\log_2M=\log_2M$. This is Hartley's measure \citep{hartley1928}: for $M=2$ it is $1$ bit, for $M=8$ it is $3$ bits.
+
+\begin{intuition}
+Entropy is the \emph{average number of yes/no questions} you need to identify the outcome when you ask cleverly (Chapter~\ref{ch:self-information}). Common outcomes are settled by one or two questions and rare outcomes by many; weighting by how often each occurs gives the average. For the weather source the average is $1.75$ questions.
+\end{intuition}
+
+\section{The Binary Entropy Function}
+\label{sec:en-binary}
+
+\paragraph{The problem it solves.} The simplest non-trivial source has two outcomes, with probabilities $p$ and $1-p$. It describes a coin, a bit stream with skewed statistics, and (as in Chapter~\ref{ch:why-information-theory-is-needed}) the flip or no flip of a bit on a noisy channel. It will appear in every chapter of this volume.
+
+\begin{definition}[Binary entropy function]
+\begin{equation}
+  \Hb(p)=-p\log_2p-(1-p)\log_2(1-p).
+  \label{eq:en-hb}
+\end{equation}
+\end{definition}
+
+\begin{table}[H]
+\centering
+\caption{Values of the binary entropy function (lab).}
+\label{tab:en-hb}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+$p$ & $0.01$ & $0.05$ & $0.1$ & $0.2$ & $0.3$ & $0.5$ \\
+$\Hb(p)$ & $0.0808$ & $0.2864$ & $0.4690$ & $0.7219$ & $0.8813$ & $1.0000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Where is the maximum? Derivation.} We differentiate \cref{eq:en-hb} using $\frac{d}{dp}\log_2p=\frac1{p\ln2}$ and the product rule (Volume~2, Chapter~11):
+\begin{align*}
+  \frac{d\Hb}{dp}&=-\log_2p-p\cdot\frac1{p\ln2}+\log_2(1-p)+(1-p)\cdot\frac1{(1-p)\ln2}&&\text{product rule on each term}\\
+  &=-\log_2p-\frac1{\ln2}+\log_2(1-p)+\frac1{\ln2}&&\text{simplify the fractions}\\
+  &=\log_2\frac{1-p}{p}.
+\end{align*}
+\begin{equation}
+  \frac{d\Hb}{dp}=\log_2\frac{1-p}{p}.
+  \label{eq:en-slope}
+\end{equation}
+The slope is zero when $(1-p)/p=1$, that is $p=\tfrac12$. It is positive for $p<\tfrac12$ (where $1-p>p$) and negative for $p>\tfrac12$, so $p=\tfrac12$ is a maximum, with $\Hb(\tfrac12)=\tfrac12+\tfrac12=1$ bit. Lab check of \cref{eq:en-slope}: the slope at $p=0.1,\,0.5,\,0.9$ is $+3.170,\ 0.000,\ -3.170$, and $\log_29=3.170$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\textwidth,height=6.2cm,xlabel={$p$},ylabel={$\Hb(p)$ (bits)},
+  xmin=0,xmax=1,ymin=0,ymax=1.2,grid=major,grid style={gray!25}]
+\addplot[thick,blue!70!black,domain=0.0005:0.9995,samples=300] {-(x*ln(x)+(1-x)*ln(1-x))/ln(2)};
+\addplot[only marks,mark=*,red!70!black] coordinates {(0.5,1) (0.1,0.469) (0.9,0.469)};
+\node[font=\scriptsize,anchor=south] at (axis cs:0.5,1.0) {$\Hb(\tfrac12)=1$};
+\node[font=\scriptsize,anchor=north west] at (axis cs:0.11,0.45) {$\Hb(0.1)=0.469$};
+\end{axis}
+\end{tikzpicture}
+\caption{The binary entropy function. It is symmetric about $p=\tfrac12$, zero at $p=0$ and $p=1$, and steepest near the ends: a small change of $p$ from $0$ makes a large change of $\Hb$.}
+\label{fig:en-hb}
+\end{figure}
+
+\begin{sanitycheck}
+Symmetry: swapping $p\leftrightarrow1-p$ merely swaps the two terms, so $\Hb(p)=\Hb(1-p)$, matching the figure and the slopes $\pm3.170$. Limits: $\Hb(0)=\Hb(1)=0$, since the outcome is certain. A second method for the maximum: the second derivative of \cref{eq:en-hb} is $-\dfrac1{p(1-p)\ln2}<0$, so the curve bends downwards and the stationary point is a maximum. \emph{Both agree.}
+\end{sanitycheck}
+
+\paragraph{A useful number.} Solving $\Hb(p)=0.5$ by bisection (lab) gives $p=0.1100$. A BSC that flips $11\%$ of the bits therefore leaves the receiver as uncertain about a bit as a coin with $p=0.11$.
+
+\section{Entropy Is Bounded: \texorpdfstring{$0\le\Ent\le\log_2M$}{0 <= H <= log2 M}}
+\label{sec:en-bounds}
+
+\paragraph{The problem it solves.} Is a distribution's entropy ever larger than that of the uniform one? The answer says that the uniform source is the hardest to describe, and it uses an inequality we will meet again.
+
+\paragraph{Lower bound.} Each term $p_i\log_2(1/p_i)\ge0$ because $p_i\le1$. So $\Ent\ge0$, with equality only if every term is $0$, that is, one $p_i=1$ and the rest $0$.
+
+\paragraph{The key inequality.} For $x>0$,
+\begin{equation}
+  \ln x\le x-1,\qquad\text{with equality only at }x=1.
+  \label{eq:en-lnineq}
+\end{equation}
+\Cref{fig:en-lnineq} shows why: the straight line $y=x-1$ touches the curve $y=\ln x$ at $x=1$ and lies above it elsewhere.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.7\textwidth,height=5.4cm,xlabel={$x$},xmin=0,xmax=3.2,ymin=-2.2,ymax=2.2,grid=major,grid style={gray!25},
+  legend style={font=\scriptsize,at={(0.98,0.05)},anchor=south east}]
+\addplot[thick,blue!70!black,domain=0.12:3.2,samples=150] {ln(x)};
+\addplot[thick,red!70!black,dashed,domain=0:3.2] {x-1};
+\addplot[only marks,mark=*,black] coordinates {(1,0)};
+\legend{$\ln x$,$x-1$}
+\end{axis}
+\end{tikzpicture}
+\caption{The line $y=x-1$ lies on or above $y=\ln x$ and touches it only at $x=1$.}
+\label{fig:en-lnineq}
+\end{figure}
+
+\paragraph{Upper bound, derived.} Consider $\Ent-\log_2M$. Write $\log_2M=\sum_ip_i\log_2M$ (since $\sum p_i=1$), and combine:
+\begin{align*}
+  \Ent-\log_2M&=\sum_ip_i\log_2\frac1{p_i}-\sum_ip_i\log_2M=\sum_ip_i\log_2\frac1{Mp_i}&&\text{combine the logs}\\
+  &=\frac1{\ln2}\sum_ip_i\ln\frac1{Mp_i}&&\log_2=\ln/\ln2\\
+  &\le\frac1{\ln2}\sum_ip_i\Bigl(\frac1{Mp_i}-1\Bigr)&&\text{by \cref{eq:en-lnineq}}\\
+  &=\frac1{\ln2}\Bigl(\sum_i\frac1M-\sum_ip_i\Bigr)=\frac1{\ln2}(1-1)=0&&\text{sum over }M\text{ terms.}
+\end{align*}
+(If some $p_i=0$ those terms are simply left out; the sum of $\tfrac1M$ over fewer terms is at most $1$, and the conclusion holds.) Equality needs $x=1$ for every $i$, that is $p_i=1/M$.
+
+\begin{keyresult}
+\textbf{Bounds on entropy.} $0\le\Ent(X)\le\log_2M$. The lower bound holds only for a certain outcome, the upper bound only for the uniform distribution. The uniform source has the most surprise on average, and cannot be compressed.
+\end{keyresult}
+
+\begin{sanitycheck}
+Numerical test: $20\,000$ random distributions over $4$ outcomes (fixed seed) gave a largest entropy of $1.9997$ bits, just below $\log_24=2$ and never above (lab). Also from the table: the loaded die has $2.161<2.585=\log_26$. \emph{Agreed.}
+\end{sanitycheck}
+
+\section{Entropy of Several Independent Symbols}
+\label{sec:en-extended}
+
+\paragraph{The problem it solves.} Messages are sequences of symbols. How does the entropy of a pair, a triple, or a block of $n$ symbols relate to that of a single symbol?
+
+\paragraph{Derivation for a pair.} Let $X_1,X_2$ be independent copies of $X$. The pair $(x_i,x_j)$ has probability $p_ip_j$, so
+\begin{align*}
+  \Ent(X_1,X_2)&=-\sum_i\sum_jp_ip_j\log_2(p_ip_j)&&\text{definition for the pair}\\
+  &=-\sum_i\sum_jp_ip_j\log_2p_i-\sum_i\sum_jp_ip_j\log_2p_j&&\log(ab)=\log a+\log b\\
+  &=-\sum_ip_i\log_2p_i\Bigl(\sum_jp_j\Bigr)-\sum_jp_j\log_2p_j\Bigl(\sum_ip_i\Bigr)&&\text{factor sums}\\
+  &=\Ent(X)+\Ent(X)=2\Ent(X)&&\text{since }\textstyle\sum p=1.
+\end{align*}
+Repeating the argument gives, for $n$ independent symbols,
+\begin{equation}
+  \Ent(X_1,\dots,X_n)=n\,\Ent(X).
+  \label{eq:en-ext}
+\end{equation}
+\paragraph{Numbers.} For the biased coin with $p=0.1$ the four pairs have probabilities
+$0.01$, $0.09$, $0.09$ and $0.81$. The lab finds $\Ent=0.9380=2\times0.4690$ for pairs
+and $1.4070=3\times0.4690$ for triples.
+
+\begin{sanitycheck}
+Independence gave additivity: information from independent symbols simply adds (Chapter~\ref{ch:self-information}). If the symbols were dependent, $\Ent(X_1,X_2)$ would be \emph{smaller} than $2\Ent(X)$; Chapter~\ref{ch:joint-and-conditional-entropy} shows by how much.
+\end{sanitycheck}
+
+\paragraph{Why it matters.} \Cref{eq:en-ext} says that the entropy \emph{per symbol} of a block is still $\Ent(X)$. Chapter~\ref{ch:source-coding-theorem} uses blocks to bring the length of an actual code down to that entropy.
+
+\section{The Grouping Property}
+\label{sec:en-grouping}
+
+\paragraph{The problem it solves.} It is often easier to compute information in stages: first which group, then which member of the group. The grouping property shows that this gives the same answer.
+
+\paragraph{Statement and derivation.} Take outcomes with probabilities $p_1,p_2,\dots,p_M$. Put the first outcome in one group, and the rest in another group of total probability $1-p_1$. Inside the second group, the conditional probabilities are $q_i=p_i/(1-p_1)$ for $i=2,\dots,M$. Then
+\begin{align*}
+  \Ent(p_1,\dots,p_M)&=-p_1\log_2p_1-\sum_{i\ge2}p_i\log_2p_i\\
+  &=-p_1\log_2p_1-\sum_{i\ge2}(1-p_1)q_i\bigl[\log_2(1-p_1)+\log_2q_i\bigr]&&p_i=(1-p_1)q_i\\
+  &=-p_1\log_2p_1-(1-p_1)\log_2(1-p_1)-(1-p_1)\sum_{i\ge2}q_i\log_2q_i&&\textstyle\sum q_i=1.
+\end{align*}
+\begin{equation}
+  \Ent(p_1,\dots,p_M)=\Hb(p_1)+(1-p_1)\,\Ent(q_2,\dots,q_M).
+  \label{eq:en-group}
+\end{equation}
+In words: the entropy equals the entropy of the choice between the groups, plus the entropy inside the second group, weighted by how often that group is chosen.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[leaf/.style={draw,rounded corners,fill=green!10,font=\small,minimum width=1.9cm},nd/.style={draw,circle,inner sep=1.5pt,fill=white},ed/.style={-{Stealth[length=1.8mm]},font=\scriptsize}]
+\node[nd] (r) at (0,0) {};
+\node[leaf] (a) at (5,1.2) {$a$ ($\tfrac12$)};
+\node[nd] (g) at (2.8,-1.2) {};
+\node[leaf] (b) at (6.2,-0.4) {$b$ ($\tfrac13$)};
+\node[leaf] (c) at (6.2,-2.0) {$c$ ($\tfrac16$)};
+\node[font=\scriptsize,anchor=north] at (2.8,-1.35) {group $\{b,c\}$};
+\draw[ed] (r) -- node[above,sloped] {$\tfrac12$} (a);
+\draw[ed] (r) -- node[below,sloped] {$\tfrac12$} (g);
+\draw[ed] (g) -- node[above,sloped] {$\tfrac23$} (b);
+\draw[ed] (g) -- node[below,sloped] {$\tfrac13$} (c);
+\end{tikzpicture}
+\caption{Grouping. First choose ``$a$'' or ``$\{b,c\}$'' (each with probability $\tfrac12$), then, if $\{b,c\}$ was chosen, choose $b$ or $c$ with probabilities $\tfrac23,\tfrac13$. The overall probabilities are $\tfrac12,\tfrac13,\tfrac16$.}
+\label{fig:en-group}
+\end{figure}
+
+\paragraph{Numerical example (\cref{fig:en-group}).} For $(\tfrac12,\tfrac13,\tfrac16)$: $\Ent=\tfrac12(1)+\tfrac13(1.585)+\tfrac16(2.585)=0.5+0.5283+0.4308=1.4591$ bits. By \cref{eq:en-group}: $\Hb(\tfrac12)+\tfrac12\,\Hb(\tfrac23)=1+\tfrac12(0.9183)=1.4591$ bits (lab). \emph{Agreed.}
+
+\section{Entropy of Language}
+\label{sec:en-language}
+
+A text of $26$ letters would need $\log_2 26=4.700$ bits per letter if all letters were equally likely. In real text they are not. The lab counts the letters of a $329$-letter sample paragraph (written for this lab) and finds that $24$ distinct letters occur, with a single-letter entropy of $4.068$ bits; the commonest letter is \texttt{e} with $50$ occurrences, $50/329=0.152$, so $\Info(\texttt e)=2.72$ bits. This is only the single-letter entropy of a very small sample. Letters depend on their neighbours, and Shannon's experiments with human predictors, quoted in Volume~1, put the entropy of printed English at roughly $0.6$ to $1.3$ bits per letter once that structure is used \citep{shannon1951}. Text is highly redundant, and redundancy is exactly what error-control coding adds in a deliberate way.
+
+\begin{commonmistake}
+Entropy belongs to the \emph{source model}, not to a particular message. The string \texttt{0000000000} is not ``low entropy'' by itself; it is a likely output of a source that nearly always emits $0$, and an unlikely output of a fair-bit source. Also, ``looks random'' is not the same as ``has high entropy'': the digits of $\pi$ look random but are fully determined, so a source that emits them has entropy $0$.
+\end{commonmistake}
+
+\begin{chemlens}
+The formula $-\sum p_i\ln p_i$ also appears in thermodynamics as the Gibbs entropy of a mixture (multiplied by Boltzmann's constant $k_{\mathrm B}$). In both cases the sum is largest for a uniform distribution, which is the most mixed state. Where the analogy fails: Shannon entropy needs no temperature, energy or physical system. It measures uncertainty in a \emph{model} of messages, and it can be computed for a bag of letters just as well as for a bag of molecules.
+\end{chemlens}
+
+\section{A Short Computer Lab}
+\label{sec:en-lab}
+
+\lstinputlisting[caption={Entropies, $\Hb(p)$, the bound $\Ent\le\log_2M$, extended sources, grouping and letter entropy.},label={lst:en-lab}]{code/ch03_entropy.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+fair coin           : 1.0000
+coin, P(heads)=0.1  : 0.4690
+fair die            : 2.5850  log2(6) = 2.5850
+loaded die (0.5, 5 x 0.1): 2.1610
+weather source      : 1.7500
+certain outcome     : 0.0000
+p      H(p)
+0.01   0.0808
+0.05   0.2864
+0.1    0.4690
+0.2    0.7219
+0.3    0.8813
+0.5    1.0000
+H(p) = 0.5 bit at p = 0.1100
+slope log2((1-p)/p) at p = 0.1, 0.5, 0.9: +3.170, +0.000, -3.170
+20000 random 4-outcome distributions: largest entropy 1.9997 (limit 2)
+n = 1: 2 sequences, H = 0.4690, n H(X) = 0.4690
+n = 2: 4 sequences, H = 0.9380, n H(X) = 0.9380
+n = 3: 8 sequences, H = 1.4070, n H(X) = 1.4070
+pair probabilities for n = 2: 0.01, 0.09, 0.09, 0.81
+H(1/2, 1/3, 1/6) = 1.4591; grouped: 1 + 0.5 H(2/3,1/3) = 1.4591
+329 letters, 24 distinct; H(letters) = 4.068 bit; log2(26) = 4.700
+most common: e 0.152, r 0.088, a 0.088
+H = 0.4690 bit = 0.3251 nat
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item $\Ent(X)=-\sum_ip_i\log_2p_i$ is the average self-information, in bits per symbol.
+    \item $\Hb(p)=-p\log_2p-(1-p)\log_2(1-p)$ has slope $\log_2\frac{1-p}{p}$, peaks at $1$ bit when $p=\tfrac12$, and is $0$ at $p=0,1$.
+    \item $0\le\Ent\le\log_2M$, with the maximum only for the uniform distribution (proved with $\ln x\le x-1$).
+    \item $n$ independent symbols have entropy $n\Ent(X)$.
+    \item Grouping: $\Ent(p_1,\dots)=\Hb(p_1)+(1-p_1)\Ent(\text{rest, renormalised})$.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Find the entropy of a fair $8$-sided die.
+
+\exercise[Warm-up] Find the entropy of a source with probabilities $0.25,\,0.25,\,0.5$.
+
+\exercise[Calculation] Compute $\Hb(0.2)$.
+
+\exercise[Calculation] The loaded die of the lab ($0.5$ and five times $0.1$) is compared with a fair die. By how many bits is its entropy lower?
+
+\exercise[Calculation] Check that $\Hb(0.11)\approx0.5$.
+
+\exercise[Calculation] Find the entropy of two independent symbols from a source with $\Hb(0.2)$, using \cref{eq:en-ext}, and check it by listing the four pair probabilities.
+
+\exercise[Calculation] Verify the grouping property for the probabilities $\tfrac12,\tfrac14,\tfrac14$.
+
+\exercise[Concept] Prove that $\Hb(p)\le1$ using the second derivative or the inequality $\ln x\le x-1$.
+
+\exercise[Concept] Can entropy be negative? Explain.
+
+\exercise[Lab] In the lab text, the letter \texttt{e} occurs $50$ times among $329$ letters. Find its self-information in bits, and compare it with $\log_2 26$.
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{3.1:} $\log_2 8=3$ bits.
+
+\textbf{3.2:} $2\times0.25\times2+0.5\times1=1.5$ bits.
+
+\textbf{3.3:} $-0.2\log_20.2-0.8\log_20.8=0.2(2.3219)+0.8(0.3219)=0.4644+0.2575=0.7219$ bits.
+
+\textbf{3.4:} $2.585-2.161=0.424$ bit.
+
+\textbf{3.5:} $-0.11\log_20.11-0.89\log_20.89=0.11(3.1844)+0.89(0.1681)=0.3503+0.1496=0.4999\approx0.5$.
+
+\textbf{3.6:} $2\times0.7219=1.4439$ bits. Pairs: $0.64,\,0.16,\,0.16,\,0.04$; $\Ent=0.64(0.6439)+2(0.16)(2.6439)+0.04(4.6439)=0.4121+0.8460+0.1858=1.4439$ bits. \emph{Agreed.}
+
+\textbf{3.7:} Direct: $\tfrac12(1)+2\cdot\tfrac14(2)=1.5$. Grouped: $\Hb(\tfrac12)+\tfrac12\Hb(\tfrac12)=1+0.5=1.5$ bits.
+
+\textbf{3.8:} With $M=2$ in the bound of Section~\ref{sec:en-bounds}, $\Ent\le\log_22=1$. Or: $\Hb'(p)=0$ only at $p=\tfrac12$, the second derivative is negative, and $\Hb(\tfrac12)=1$.
+
+\textbf{3.9:} No. Every term $p_i\log_2(1/p_i)$ is $\ge0$ because $p_i\le1$, so the sum is $\ge0$.
+
+\textbf{3.10:} $-\log_2(50/329)=2.718$ bits, well below $\log_226=4.700$: a common letter is less surprising than a letter drawn uniformly at random.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Entropy and its properties are treated in \citet{shannon1948}, \citet{cover2006} and \citet{mackay2003}. For entropy of English see \citet{shannon1951}. Chapter~\ref{ch:joint-and-conditional-entropy} extends entropy to two variables.
