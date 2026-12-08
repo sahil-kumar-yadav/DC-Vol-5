@@ -1,0 +1,280 @@
+\chapter{Viterbi Algorithm}
+\label{ch:viterbi-algorithm}
+
+\begin{prerequisites}
+Chapter~\ref{ch:trellis-representation} (trellis, path distance as a sum of branch distances) and Chapter~\ref{ch:convolutional-codes} (the $(7,5)$ code). For the soft-decision part, the binary AWGN channel with BPSK of Chapter~\ref{ch:channel-models}.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item State and justify the survivor principle.
+    \item Run the add--compare--select steps by hand on a short trellis and trace back the decoded message.
+    \item Give the work per step and compare it with brute force.
+    \item Use squared Euclidean branch metrics for soft decisions.
+    \item Read the lab's hard- and soft-decision error rates.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Finding the Best Path Without Listing Them All}
+\label{sec:vi-motivation}
+
+\paragraph{The problem it solves.} Chapter~\ref{ch:trellis-representation} found the maximum-likelihood path by comparing the received sequence with every one of the $2^k$ paths. For $k=100$ that is about $10^{30}$ paths. Viterbi \citep{viterbi1967} gave a method whose work grows only in proportion to $k$, and Forney \citep{forney1973} showed that it finds the maximum-likelihood path exactly.
+
+\paragraph{Terms.} The \emph{path metric} of a node is the smallest total branch distance of any path from the start to that node. The \emph{survivor} of a node is the best path into it. \emph{ACS} means add, compare, select.
+
+\section{The Survivor Principle}
+\label{sec:vi-principle}
+
+\paragraph{Claim.} The best path to the end node, if it goes through node $s$ at stage $t$, uses the survivor of $s$ for its first $t$ stages.
+
+\paragraph{Proof.} The total distance of a path is the sum of the distance up to stage $t$ and the distance after stage $t$ (\cref{eq:tr-sum}). The part after $t$ depends only on the node $s$ reached, not on how it was reached, because the branches that leave $s$ and their labels are fixed by the trellis. If the early part were not the best path into $s$, we could replace it by the survivor, keep the later part and get a path with smaller total: contradiction. $\square$
+
+So at each node it is enough to keep \emph{one} path, the survivor, and to throw all the others away. At most $2^m=4$ paths are alive at any stage.
+
+\section{The Algorithm}
+\label{sec:vi-algorithm}
+
+\begin{enumerate}
+    \item Start with metric $0$ at the start node and $\infty$ elsewhere.
+    \item For every stage $t$ and every node $s'$ at stage $t$ there are two branches into it, from states $s_1$ and $s_2$ at stage $t-1$. \emph{Add:} the candidate metrics $M_{t-1}(s_i)+d(\mathbf r_t,\text{label of branch }i)$. \emph{Compare:} take the smaller. \emph{Select:} keep that branch as the survivor of $s'$ and set $M_t(s')$ to the smaller metric. (A tie may be broken arbitrarily.)
+    \item At the last stage take the end node (state $a$, since the code is terminated).
+    \item \emph{Traceback:} follow the survivors from the end back to the start. The inputs on the survivor branches, read forward, are the decoded message; drop the tail bits.
+\end{enumerate}
+
+\begin{workedexample}[Decoding the received sequence $11\,11\,00\,01\,00\,11$]
+This is the message $1011$ (coded $11\,10\,00\,01\,01\,11$) with two channel errors, as in Chapter~\ref{ch:trellis-representation}. Table entries are $M_t(\text{state})$ (the lab prints the same, with $-$ for an unreachable node).
+\begin{center}
+\begin{tabular}{c|cccc}
+stage $t$ & $a$ & $b$ & $c$ & $d$\\\hline
+$1$ (received $11$) & 2 & 0 & $-$ & $-$\\
+$2$ (received $11$) & 4 & 2 & 1 & 1\\
+$3$ (received $00$) & 3 & 1 & 2 & 2\\
+$4$ (received $01$) & 3 & 3 & 2 & 1\\
+$5$ (received $00$) & 3 & 2 & 2 & 2\\
+$6$ (received $11$) & 2 & 3 & 3 & 3
+\end{tabular}
+\end{center}
+Two of the steps in detail. Stage $2$, node $c$: it is reached only from $b$ with input $0$ (label $10$). $M_1(b)=0$, the distance of $10$ from the received $11$ is $1$: $M_2(c)=1$. Stage $3$, node $a$: from $a$ (label $00$ vs received $00$: distance $0$) the candidate is $4+0=4$; from $c$ (label $11$ vs $00$: distance $2$) it is $1+2=3$. Compare: $3<4$, select the branch from $c$ (input $0$): $M_3(a)=3$. Stage $3$, node $b$: from $a$ (label $11$, distance $2$): $4+2=6$; from $c$ (input $1$, label $00$, distance $0$): $1+0=1$. Select $c$.
+
+\medskip
+\emph{Traceback.} The final node is $a$ at stage $6$ with metric $2$; its survivor comes from $c$ (input $0$), then $c$ at stage $5$ comes from $d$ (input $0$), $d$ at stage $4$ from $b$ (input $1$), $b$ at stage $3$ from $c$ (input $1$), $c$ at stage $2$ from $b$ (input $0$), $b$ at stage $1$ from $a$ (input $1$). Read forward: inputs $1,0,1,1,0,0$. Drop the tail: the decoded message is $1011$, correct. The final metric $2$ is the number of channel errors, $d_{\mathrm H}$ of the best path.
+\end{workedexample}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.82,every node/.style={font=\scriptsize}]
+\draw[gray!80] (0.0,0.00) -- (1.9,0.00);
+\draw[gray!80] (0.0,0.00) -- (1.9,-1.15);
+\draw[gray!80] (1.9,0.00) -- (3.8,0.00);
+\draw[gray!80] (1.9,0.00) -- (3.8,-1.15);
+\draw[gray!80] (1.9,-1.15) -- (3.8,-2.30);
+\draw[gray!80] (1.9,-1.15) -- (3.8,-3.45);
+\draw[gray!80] (3.8,-2.30) -- (5.7,0.00);
+\draw[gray!80] (3.8,-2.30) -- (5.7,-1.15);
+\draw[gray!80] (3.8,-3.45) -- (5.7,-2.30);
+\draw[gray!80] (3.8,-3.45) -- (5.7,-3.45);
+\draw[gray!80] (5.7,-2.30) -- (7.6,0.00);
+\draw[gray!80] (5.7,-2.30) -- (7.6,-1.15);
+\draw[gray!80] (5.7,-3.45) -- (7.6,-2.30);
+\draw[gray!80] (5.7,-1.15) -- (7.6,-3.45);
+\draw[gray!80] (7.6,0.00) -- (9.5,0.00);
+\draw[gray!80] (7.6,-2.30) -- (9.5,-1.15);
+\draw[gray!80] (7.6,-3.45) -- (9.5,-2.30);
+\draw[gray!80] (7.6,-3.45) -- (9.5,-3.45);
+\draw[gray!80] (9.5,-2.30) -- (11.4,0.00);
+\draw[red!80!black,line width=1.6pt] (0.0,0.00) -- (1.9,-1.15) -- (3.8,-2.30) -- (5.7,-1.15) -- (7.6,-3.45) -- (9.5,-2.30) -- (11.4,0.00);
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (0.0,0.00) {0};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (1.9,0.00) {2};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (1.9,-1.15) {0};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (3.8,0.00) {4};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (3.8,-1.15) {2};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (3.8,-2.30) {1};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (3.8,-3.45) {1};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (5.7,0.00) {3};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (5.7,-1.15) {1};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (5.7,-2.30) {2};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (5.7,-3.45) {2};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (7.6,0.00) {3};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (7.6,-1.15) {3};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (7.6,-2.30) {2};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (7.6,-3.45) {1};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (9.5,0.00) {3};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (9.5,-1.15) {2};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (9.5,-2.30) {2};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (9.5,-3.45) {2};
+\node[fill=white,draw,inner sep=1pt,font=\scriptsize] at (11.4,0.00) {2};
+\node[above] at (0.0,0.35) {\scriptsize stage 0};
+\node[above] at (1.9,0.35) {\scriptsize stage 1};
+\node[above] at (3.8,0.35) {\scriptsize stage 2};
+\node[above] at (5.7,0.35) {\scriptsize stage 3};
+\node[above] at (7.6,0.35) {\scriptsize stage 4};
+\node[above] at (9.5,0.35) {\scriptsize stage 5};
+\node[above] at (11.4,0.35) {\scriptsize stage 6};
+\node[left] at (-0.5,0.00) {a};
+\node[left] at (-0.5,-1.15) {b};
+\node[left] at (-0.5,-2.30) {c};
+\node[left] at (-0.5,-3.45) {d};
+\end{tikzpicture}
+\caption{Viterbi decoding of $11\,11\,00\,01\,00\,11$. Each node shows its path metric; the gray lines are the surviving branches (one into each node), and the thick red path is the traceback from the end: the decoded path $a,b,c,b,d,c,a$ (message $1011$).}
+\label{fig:vi-trellis}
+\end{figure}
+
+\begin{sanitycheck}
+The lab also runs the brute-force search of Chapter~\ref{ch:trellis-representation}, which minimises over all $16$ messages, and gets the same message $1011$ ($d=2$). \emph{The $4$-state survivor search and the $16$-path search agree.} A second check: the end metric $2$ equals the number of errors injected.
+\end{sanitycheck}
+
+\section{Work and Memory}
+\label{sec:vi-cost}
+
+Each stage has $2^m$ nodes and each needs one ACS of two branches, i.e.\ $2^{m+1}$ branch distances per input bit. Thus the work is proportional to the message length $k$ and to $2^m$, against $2^k$ paths for brute force. The standard $K=7$ code ($m=6$) has $64$ states, so $128$ branch distances per bit. The price is that $2^m$ survivors must be stored. For a long stream one does not wait for the end: all survivors usually merge into one path a few constraint lengths back, so decisions older than a \emph{traceback depth} (a rule of thumb, quoted without proof: about five constraint lengths) can be read from any survivor.
+
+\section{Soft Decisions}
+\label{sec:vi-soft}
+
+\paragraph{Why use more than hard bits.} A hard decision turns the received voltage $y$ into $0$ or $1$ and throws away how sure we were. For BPSK with bit $b\mapsto x=1-2b\in\{+1,-1\}$ and noise variance $\sigma^2$ (Chapter~\ref{ch:channel-models}), $p(y\mid x)\propto\exp\bigl(-(y-x)^2/2\sigma^2\bigr)$. For independent noise samples the likelihood of a whole path is a product, so the log-likelihood is a sum, and maximising it means \emph{minimising}
+\begin{equation}
+  \sum_t\sum_{j=1}^{2}\bigl(y_{t}^{(j)}-x_{t}^{(j)}\bigr)^2,
+  \label{eq:vi-soft}
+\end{equation}
+the squared Euclidean distance between the received voltages and the branch labels mapped to $\pm1$. This is again a sum over branches, so the same Viterbi algorithm applies with this branch metric instead of the Hamming distance.
+
+\begin{workedexample}[Soft metric breaks a hard tie]
+The received pair is $(y_1,y_2)=(+0.1,+2.0)$ and two branch labels compete: $10$ ($x=(-1,+1)$) and $01$ ($x=(+1,-1)$). Hard decisions give $(0,0)$, at Hamming distance $1$ from both labels: a tie. The squared distances are $(0.1+1)^2+(2.0-1)^2=1.21+1=2.21$ for $10$ and $(0.1-1)^2+(2.0+1)^2=0.81+9=9.81$ for $01$. The soft metric strongly prefers $10$, because the large positive $y_2$ clearly says that the second bit is $0$ ($x_2=+1$), whereas $y_1\approx0$ says nearly nothing.
+\end{workedexample}
+
+\paragraph{Simulation (lab).} The lab encodes $1500$ blocks of $100$ bits with the $(7,5)$ code, sends them over BPSK and AWGN with the noise variance set for the given $E_{\mathrm b}/N_0$ at rate $1/2$, and decodes with hard and soft Viterbi (seed fixed). The uncoded value is $Q(\sqrt{2E_{\mathrm b}/N_0})$ (Volume 3, Chapter~33).
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+$E_{\mathrm b}/N_0$ & uncoded & hard Viterbi & soft Viterbi\\\midrule
+$2$ dB & $0.03751$ & $0.06943$ & $0.01397$\\
+$3$ dB & $0.02288$ & $0.03163$ & $0.00392$\\
+$4$ dB & $0.01250$ & $0.01087$ & $0.00047$\\
+$5$ dB & $0.00595$ & $0.00333$ & $0.00003$\\
+$6$ dB & $0.00239$ & $0.00070$ & $0.00000$ (no error in $150\,000$ bits)\\\bottomrule
+\end{tabular}
+\end{center}
+
+What the table says:
+\begin{itemize}
+    \item At low $E_{\mathrm b}/N_0$ the hard-decision coded system is \emph{worse} than uncoded ($2$--$3$ dB): the coded bits are noisier ($p$ is computed with $R=\tfrac12$) and the code cannot make up for it. The curves cross near $4$ dB.
+    \item Soft decisions are much better. At $4$ dB the soft decoder has a bit error rate $0.00047$ against $0.01087$ (hard) and $0.01250$ (uncoded).
+    \item Looking sideways: hard reaches about $0.0033$ at $5$ dB; soft reaches $0.0039$ already at $3$ dB, about $2$ dB earlier. The size is comparable to the $1.77-0.19\approx1.6$ dB gap between the hard- and soft-decision capacity limits at rate $\tfrac12$ (Chapter~\ref{ch:channel-capacity}), though the two are different quantities.
+    \item The error counts at the highest points are small, so those entries are noisy; the lab uses a fixed seed so the numbers repeat.
+\end{itemize}
+
+\begin{sanitycheck}
+Uncoded values: at $4$ dB, $E_{\mathrm b}/N_0=2.512$, $\sqrt{2\cdot2.512}=2.241$ and $Q(2.241)=0.0125$ (as in Chapter~20). The coded system at $4$ dB with hard decisions uses $p=Q\bigl(\sqrt{2\cdot0.5\cdot2.512}\bigr)=Q(1.585)=0.0565$ on the coded bits; coding turns this into the final $0.0109$. \emph{The channel is much noisier per coded bit than per uncoded bit, yet decoding yields an error rate near the uncoded one.}
+\end{sanitycheck}
+
+\begin{keyresult}
+\textbf{Viterbi algorithm.} Keep one survivor per node; ACS per node per stage; traceback at the end. Work $\propto k\cdot2^{m+1}$ instead of $2^k$. It finds the maximum-likelihood path for the Hamming metric on a BSC and for the squared-Euclidean metric on the AWGN channel.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Forgetting that survivors may tie.} If the two candidates at a node have equal metrics, either may be kept; the decoded message can differ, but both choices have the same metric. When errors exceed the guarantee, this is exactly where the decoder may go wrong.
+\end{commonmistake}
+
+\begin{intuition}
+Imagine travellers heading for the same town through four villages. At each village only the traveller who arrived with the smallest total cost needs to continue: the others can never beat him, since the road ahead is the same for all. So the number of travellers never exceeds the number of villages.
+\end{intuition}
+
+\begin{chemlens}
+This is dynamic programming, like finding the cheapest synthesis route through a network of intermediates by recording, for each intermediate, only the cheapest way to make it. Where the analogy fails: yields along a real route multiply and may depend on earlier choices (reagent carry-over); here costs simply add and depend only on the current node.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Viterbi decoders for $K=7$ are small, fast hardware blocks and are used in many existing systems; soft-input versions are standard. Longer constraint lengths are decoded with sequential methods (Chapter~28) or with reduced-state variants. The BCJR algorithm of Chapter~29 solves a different problem (the probability of each bit) on the same trellis.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:vi-lab}
+
+\lstinputlisting[caption={Viterbi decoding of the $(7,5)$ code: the worked example, agreement with brute force, soft decisions and a hard/soft simulation.},label={lst:vi-lab}]{code/ch27_viterbi.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+sent message 1011, coded: 11 10 00 01 01 11
+received               : 11 11 00 01 00 11
+path metrics (Hamming distance of the best path into each state; - = unreachable):
+  stage 1: a=2  b=0  c=-  d=-
+  stage 2: a=4  b=2  c=1  d=1
+  stage 3: a=3  b=1  c=2  d=2
+  stage 4: a=3  b=3  c=2  d=1
+  stage 5: a=3  b=2  c=2  d=2
+  stage 6: a=2  b=3  c=3  d=3
+decoded message: 1011   correct: True
+brute-force closest codeword gives the same message: True
+soft observations (sigma = 0.6): (-1.56, -1.75) (-0.62, +0.89) (+2.03, +1.45) (+0.71, -0.50) (+1.15, -1.35) (-0.41, -1.37)
+soft Viterbi decodes: 1011
+hard decisions      : 11 10 00 01 01 11  -> decodes: 1011
+simulation: 1500 blocks of 100 message bits + 2 tail bits, BPSK, AWGN, rate 1/2
+Eb/N0   uncoded Q()   hard Viterbi BER   soft Viterbi BER
+ 2.0 dB   0.03751      0.06943            0.01397
+ 3.0 dB   0.02288      0.03163            0.00392
+ 4.0 dB   0.01250      0.01087            0.00047
+ 5.0 dB   0.00595      0.00333            0.00003
+ 6.0 dB   0.00239      0.00070            0.00000
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Survivor principle: only the best path into each node can be part of the best path overall.
+    \item ACS at each node, traceback at the end; work $\propto k\,2^{m+1}$.
+    \item Soft decisions use squared Euclidean distance; they are about $2$ dB better than hard decisions at the same error rate (lab).
+    \item With hard decisions the $(7,5)$ code is worse than no coding at low $E_{\mathrm b}/N_0$ and better above about $4$ dB.
+    \item The final path metric equals the number of errors in the chosen path.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] How many branch distances does one stage of a $K=7$ Viterbi decoder compute?
+
+\exercise[Calculation] In the worked example, recompute $M_3(c)$ and say which branch survives.
+
+\exercise[Calculation] Run Viterbi by hand on the received sequence $11\,01\,00\,11\,00$ (message $110$ plus tail, one error). Fill in the metric table and decode.
+
+\exercise[Calculation] In the worked example, recompute $M_4(d)$.
+
+\exercise[Calculation] For the observation $(+0.1,+2.0)$ compute the squared distance to the branch label $00$ and compare with labels $10$ and $01$.
+
+\exercise[Calculation] Compute the hard-decision crossover probability of the coded bits at $E_{\mathrm b}/N_0=6$ dB with $R=\tfrac12$.
+
+\exercise[Concept] Why is only one survivor per node enough?
+
+\exercise[Concept] Why is the final path metric never larger than the number of channel errors that actually occurred?
+
+\exercise[Concept] Why does soft decoding gain over hard decoding?
+
+\exercise[Lab] What is the soft-decision bit error rate at $4$ dB in the lab?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{27.1:} $64$ states $\times2$ branches $=128$.
+
+\textbf{27.2:} Node $c$ at stage $3$ (received $00$) is reached from $b$ with input $0$ (label $10$, distance $1$): $2+1=3$; and from $d$ with input $0$ (label $01$, distance $1$): $1+1=2$. Select $d$: $M_3(c)=2$.
+
+\textbf{27.3:} The message $110$ coded is $11\,01\,01\,11\,00$; the received sequence $11\,01\,00\,11\,00$ has one error in stage $3$. Metrics ($a,b,c,d$): stage $1$: $2,0,-,-$; stage $2$: $3,3,2,0$; stage $3$: $3,2,1,1$; stage $4$: $1,3,2,2$; stage $5$: $1,2,3,3$. Final node $a$ has metric $1$ (the single error), the survivors trace back to inputs $1,1,0,0,0$ and the decoded message is $110$ (confirmed by the lab method, which prints $[1,1,0]$).
+
+\textbf{27.4:} Node $d$ at stage $4$ (received $01$): from $b$ (metric $1$, input $1$, label $01$, distance $0$): $1$; from $d$ (metric $2$, input $1$, label $10$, distance $2$): $4$. Select $b$: $M_4(d)=1$.
+
+\textbf{27.5:} Label $00$: $x=(+1,+1)$: $(0.1-1)^2+(2-1)^2=0.81+1=1.81$. Labels $10$ and $01$: $2.21$ and $9.81$. The nearest is $00$ ($1.81$), then $10$.
+
+\textbf{27.6:} $E_{\mathrm b}/N_0=3.981$; $R=\tfrac12$: $\sqrt{2\cdot0.5\cdot3.981}=1.995$; $Q(1.995)\approx0.023$.
+
+\textbf{27.7:} Any path through the node continues in the same way after the node, so a worse path into it can never become better by what follows; keeping it is wasted effort.
+
+\textbf{27.8:} The final metric is the distance of the \emph{closest} codeword. The true codeword has distance equal to the number of errors; the closest one is no further away, so the final metric is at most the number of errors that occurred, and equal when the true path is the nearest.
+
+\textbf{27.9:} A hard decision discards the size of $|y|$. A soft metric weights reliable samples more than unreliable ones, so a noisy sample near zero is not allowed to outvote clean ones.
+
+\textbf{27.10:} $0.00047$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+The original paper is \citet{viterbi1967}; \citet{forney1973} is a clear tutorial that presents the algorithm as a shortest-path search on the trellis. Textbook accounts, with bounds on the error probability from the transfer function of Chapter~25, are in \citet{lincostello2004} and \citet{proakis2007}. Chapter~28 gives an alternative for long constraint lengths, and Chapter~29 the BCJR algorithm.

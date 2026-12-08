@@ -1,0 +1,292 @@
+\chapter{BCH Codes}
+\label{ch:bch-codes}
+
+\begin{prerequisites}
+Chapter~\ref{ch:cyclic-codes} (polynomials over $\Ftwo$, generator polynomial $g(x)$, cyclic codes) and Chapter~\ref{ch:minimum-distance-and-error-correction-capability} ($t=\lfloor(\dmin-1)/2\rfloor$). The finite field with $16$ elements is built from scratch in this chapter. A later volume goes further into field theory.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Build the field $\mathrm{GF}(16)$ and multiply in it using powers of $\alpha$.
+    \item Find minimal polynomials and the generator polynomial $g(x)$ of a BCH code.
+    \item Prove that $2t$ consecutive roots give $\dmin\ge2t+1$.
+    \item Decode a double-error-correcting BCH code from two syndromes.
+    \item State what happens when more than $t$ errors occur.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Choosing \texorpdfstring{$t$}{t} and Getting the Code}
+\label{sec:bc-motivation}
+
+\paragraph{The problem it solves.} The Hamming code corrects one error. For a block length $n=2^m-1$ and any wanted number $t$ of corrected errors, can we \emph{design} a cyclic code with $\dmin\ge2t+1$ and few check bits? Bose, Ray-Chaudhuri \citep{bose1960} and Hocquenghem \citep{hocquenghem1959} found how: pick the roots of $g(x)$ in a bigger number system so that the syndromes become \emph{evaluations} of the received polynomial at those roots.
+
+\paragraph{Terms.} A \emph{field} is a set of numbers with $+,-,\times,\div$ obeying the usual rules; $\Ftwo=\{0,1\}$ is one. $\mathrm{GF}(2^m)$ is a field with $2^m$ elements that contains $\Ftwo$. A \emph{primitive element} $\alpha$ is one whose powers $\alpha^0,\dots,\alpha^{2^m-2}$ are all the non-zero elements.
+
+\section{The Field GF(16)}
+\label{sec:bc-field}
+
+\paragraph{Construction.} Take polynomials of degree $<4$ with bit coefficients (there are $16$ of them) and let $\alpha=x$. Multiply as polynomials and reduce using $x^4=x+1$ (that is, reduce modulo $x^4+x+1$, a polynomial that cannot be factored over $\Ftwo$ and whose roots turn out to have order $15$). Writing each element as bits $b_3b_2b_1b_0$ the lab prints $\alpha^0=0001$, $\alpha^1=0010$, $\alpha^2=0100$, $\alpha^3=1000$, and then $\alpha^4=\alpha+1=0011$ and so on up to $\alpha^{14}=1001$; $\alpha^{15}=1$ again, so $\alpha$ is primitive (lab table).
+
+\begin{table}[H]
+\centering
+\caption{Powers of $\alpha$ in $\mathrm{GF}(16)$, $\alpha^4=\alpha+1$ (lab).}
+\label{tab:bc-gf16}
+\begin{tabular}{cc|cc|cc|cc}
+\toprule
+$i$ & $\alpha^i$ & $i$ & $\alpha^i$ & $i$ & $\alpha^i$ & $i$ & $\alpha^i$\\\midrule
+0 & 0001 & 4 & 0011 & 8 & 0101 & 12 & 1111\\
+1 & 0010 & 5 & 0110 & 9 & 1010 & 13 & 1101\\
+2 & 0100 & 6 & 1100 & 10 & 0111 & 14 & 1001\\
+3 & 1000 & 7 & 1011 & 11 & 1110 & & \\\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Arithmetic.} \emph{Addition} is XOR of the bit patterns: $\alpha^3+\alpha^4=1000\oplus0011=1011=\alpha^7$. \emph{Multiplication} adds exponents mod $15$: $\alpha^5\cdot\alpha^7=\alpha^{12}=1111$ (the lab checks this against direct multiplication). So the table of powers is a table of logarithms. \emph{Division} subtracts exponents; $(\alpha^i)^{-1}=\alpha^{15-i}$.
+
+\section{Minimal Polynomials}
+\label{sec:bc-minpoly}
+
+A binary polynomial $f(x)$ that has $\beta$ as a root has more roots for free. Because $(a+b)^2=a^2+b^2$ in characteristic $2$ and $f_i^2=f_i$ for bits,
+\[
+  f(\beta)^2=\sum_i f_i\beta^{2i}=f(\beta^2),
+\]
+so $f(\beta)=0$ implies $f(\beta^2)=0$, then $f(\beta^4)=0$, and so on. The roots $\beta,\beta^2,\beta^4,\dots$ are the \emph{conjugates} of $\beta$. The \emph{minimal polynomial} $m_\beta(x)$ is the product of $(x+\gamma)$ over the conjugates $\gamma$; its coefficients turn out to be bits. In $\mathrm{GF}(16)$ the exponents split into classes (doubling the exponent mod $15$):
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+exponents of the conjugates & minimal polynomial (lab)\\\midrule
+$\{1,2,4,8\}$ & $m_1(x)=x^4+x+1$\\
+$\{3,6,12,9\}$ & $m_3(x)=x^4+x^3+x^2+x+1$\\
+$\{5,10\}$ & $m_5(x)=x^2+x+1$\\
+$\{7,14,13,11\}$ & $m_7(x)=x^4+x^3+1$\\
+$\{0\}$ & $m_0(x)=x+1$\\\bottomrule
+\end{tabular}
+\end{center}
+Their product is $x^{15}+1$ (degrees $4+4+2+4+1=15$).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize,circle,draw,inner sep=1.5pt,minimum size=0.55cm}]
+\foreach \i in {1,2,4,8}{\node[fill=blue!25] at ({90-24*\i}:2.3) {\i};}
+\foreach \i in {3,6,9,12}{\node[fill=green!25] at ({90-24*\i}:2.3) {\i};}
+\foreach \i in {5,10}{\node[fill=orange!30] at ({90-24*\i}:2.3) {\i};}
+\foreach \i in {7,11,13,14}{\node[fill=red!20] at ({90-24*\i}:2.3) {\i};}
+\node[fill=gray!25] at (90:2.3) {0};
+\node[draw=none,shape=rectangle,font=\small,text width=3.8cm,align=center] at (0,0) {exponent $i$ of $\alpha^i$\\ same colour: same minimal polynomial};
+\end{tikzpicture}
+\caption{The $15$ non-zero elements of $\mathrm{GF}(16)$ as exponents round a circle. Doubling the exponent mod $15$ stays inside a colour: blue $\{1,2,4,8\}$, green $\{3,6,9,12\}$, orange $\{5,10\}$, red $\{7,11,13,14\}$, grey $\{0\}$.}
+\label{fig:bc-classes}
+\end{figure}
+
+\section{The BCH Code and Its Designed Distance}
+\label{sec:bc-code}
+
+\begin{definition}[Narrow-sense binary BCH code]
+Let $n=2^m-1$ and let $\alpha$ be primitive in $\mathrm{GF}(2^m)$. The BCH code of designed error-correcting power $t$ has generator polynomial $g(x)=\mathrm{lcm}\bigl(m_1(x),m_2(x),\dots,m_{2t}(x)\bigr)$, the lowest-degree binary polynomial having $\alpha,\alpha^2,\dots,\alpha^{2t}$ among its roots.
+\end{definition}
+
+For $n=15$ (lab):
+\begin{center}
+\begin{tabular}{cccl}
+\toprule
+$t$ & $(n,k)$ & $\dmin$ & $g(x)$\\\midrule
+$1$ & $(15,11)$ & $3$ & $x^4+x+1$\\
+$2$ & $(15,7)$ & $5$ & $x^8+x^7+x^6+x^4+1$\\
+$3$ & $(15,5)$ & $7$ & $x^{10}+x^8+x^5+x^4+x^2+x+1$\\\bottomrule
+\end{tabular}
+\end{center}
+For $t=2$: $\alpha^2$ and $\alpha^4$ are conjugates of $\alpha$, so $g=m_1m_3$ with degree $8$; for $t=3$ we also need $m_5$ ($\alpha^5$), degree $2$, so $g=m_1m_3m_5$ has degree $10$. The $t=1$ code is the Hamming $(15,11)$ code. The lab enumerates all codewords and finds $\dmin=3,5,7$ exactly: the designed distance is reached.
+
+\paragraph{Why $\dmin\ge2t+1$.} Suppose a non-zero codeword $c(x)$ has weight $w\le2t$, with ones in positions $p_1,\dots,p_w$. Write $X_i=\alpha^{p_i}$ (distinct elements). Since $c(\alpha^j)=0$ for $j=1,\dots,2t$,
+\[
+  X_1^j+X_2^j+\cdots+X_w^j=0,\qquad j=1,\dots,w.
+\]
+These $w$ equations in the $w$ unknown ``ones'' have the coefficient matrix with entries $X_i^j$, whose determinant is $X_1\cdots X_w\prod_{i<j}(X_i+X_j)$ (the Vandermonde determinant, quoted without proof). It is non-zero because the $X_i$ are non-zero and distinct, so the only solution is all unknowns $0$. But our unknowns are all $1$, contradiction. So no non-zero codeword has weight $\le2t$: $\dmin\ge2t+1$.
+
+\begin{sanitycheck}
+Check with $m=4$, $t=2$: $2t+1=5$ and the lab's $\dmin=5$; the Singleton bound allows at most $n-k+1=9$, and $5\le9$. Also the sphere-packing bound: $2^7V(15,2)=128\cdot(1+15+105)=15488\le2^{15}=32768$. \emph{All consistent; the BCH code is not perfect.}
+\end{sanitycheck}
+
+\section{Decoding Two Errors}
+\label{sec:bc-decode}
+
+\paragraph{Syndromes.} For a received polynomial $r(x)=c(x)+e(x)$ define $S_j=r(\alpha^j)$. Since $c(\alpha^j)=0$ for $j=1..4$, $S_j=e(\alpha^j)$. If the error positions are $i_1,i_2$ and we write the \emph{error locators} $X_1=\alpha^{i_1}$, $X_2=\alpha^{i_2}$, then $S_j=X_1^j+X_2^j$. For binary $r$, $S_2=S_1^2$ and $S_4=S_1^4$ (squaring is a field homomorphism, and bits square to themselves), so only $S_1$ and $S_3$ carry information.
+
+\paragraph{Derivation of the locator polynomial.} Let $\sigma(x)=(1+X_1x)(1+X_2x)=1+\sigma_1x+\sigma_2x^2$, with $\sigma_1=X_1+X_2=S_1$ and $\sigma_2=X_1X_2$. Using $a^3+b^3=(a+b)^3+ab(a+b)$ in characteristic $2$ (expand $(a+b)^3=a^3+a^2b+ab^2+b^3$ and note $a^2b+ab^2=ab(a+b)$),
+\[
+  S_3=X_1^3+X_2^3=S_1^3+\sigma_2S_1,\qquad\text{so}\qquad\sigma_2=\frac{S_3+S_1^3}{S_1}.
+\]
+The roots of $\sigma(x)$ are $x=X_1^{-1},X_2^{-1}$. The \emph{Chien search} tries $x=\alpha^{-i}$ for each position $i$ and reports the positions where $\sigma$ vanishes.
+
+\paragraph{Cases.}
+\begin{itemize}
+    \item $S_1=S_3=0$: accept (no error, or an error that is a codeword).
+    \item $S_1\ne0$ and $S_3=S_1^3$: one error, at position $\log_\alpha S_1$ (then $\sigma_2=0$).
+    \item otherwise compute $\sigma_2$ and run the Chien search; if it finds exactly two roots, correct them, else declare a failure.
+\end{itemize}
+
+\begin{workedexample}[Two errors at positions 3 and 10]
+The lab sends the $(15,7)$ codeword $100100000110011$ and flips positions $3$ and $10$. It finds $S_1=\alpha^{12}$ and $S_3=\alpha^{7}$. Then $S_1^3=\alpha^{36}=\alpha^{6}$, $S_3+S_1^3=\alpha^7+\alpha^6=1011\oplus1100=0111=\alpha^{10}$, so $\sigma_2=\alpha^{10}/\alpha^{12}=\alpha^{-2}=\alpha^{13}$, and $\sigma(x)=1+\alpha^{12}x+\alpha^{13}x^2$ (lab). Check the roots: at $x=\alpha^{-3}$, $\sigma=1+\alpha^{9}+\alpha^{7}=0001\oplus1010\oplus1011=0000$; at $x=\alpha^{-10}=\alpha^5$, $\sigma=1+\alpha^{17}+\alpha^{23}=1+\alpha^2+\alpha^8=0001\oplus0100\oplus0101=0000$. Both vanish: errors at positions $3$ and $10$, as injected. Also $X_1+X_2=\alpha^3+\alpha^{10}=1000\oplus0111=1111=\alpha^{12}=S_1$ and $X_1X_2=\alpha^{13}=\sigma_2$. All agree.
+\end{workedexample}
+
+\begin{sanitycheck}
+The lab corrects \emph{all} $15$ single and \emph{all} $105=\binom{15}{2}$ double error patterns. For a code with $\dmin=5$ this is exactly the guarantee $t=2$.
+\end{sanitycheck}
+
+\section{When There Are More Than \texorpdfstring{$t$}{t} Errors}
+\label{sec:bc-beyond}
+
+A decoder that corrects up to $t$ errors is a \emph{bounded-distance} decoder. For three errors the received word is at distance $3$ from the sent codeword, and another codeword may lie within distance $2$ of it. The lab enumerates all $\binom{15}{3}=455$ triple errors:
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+outcome & count\\\midrule
+decoder declares failure & $275$\\
+decoder corrects to a \emph{wrong} codeword & $180$\\
+decoder returns the sent word & $0$\\\bottomrule
+\end{tabular}
+\end{center}
+So about $40\%$ of triple errors give a silent miscorrection. A word is decoded correctly iff it has at most $2$ errors, so the block error probability on a BSC is exactly $P(\ge3\text{ errors})=1-\sum_{i\le2}\binom{15}{i}p^iq^{15-i}$. The lab: $3.62\times10^{-2}$ at $p=0.05$ and $4.158\times10^{-4}$ at $p=0.01$, against $0.302$ and $0.0679$ for $7$ uncoded bits carrying the same payload.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\textwidth,height=6.2cm,xmode=log,ymode=log,xlabel={bit error probability $p$},ylabel={block error probability},xmin=8e-4,xmax=0.12,ymin=1e-7,ymax=1,grid=both,grid style={gray!25},legend style={font=\scriptsize,at={(0.03,0.03)},anchor=south west}]
+\addplot[thick,dashed,mark=*,red!70!black] coordinates {(0.001,6.9790e-03) (0.003,2.0812e-02) (0.01,6.7935e-02) (0.03,1.9202e-01) (0.1,5.2170e-01)};
+\addplot[thick,mark=*,blue!70!black] coordinates {(0.001,4.5092e-07) (0.003,1.1958e-05) (0.01,4.1580e-04) (0.03,9.3714e-03) (0.1,1.8406e-01)};
+\legend{uncoded $7$ bits,{BCH $(15,7)$, $t=2$}}
+\end{axis}
+\end{tikzpicture}
+\caption{Block error probability of the $(15,7)$ BCH code (solid) and of $7$ uncoded bits (dashed), on a binary symmetric channel. At small $p$ the coded curve falls like $p^3$ (one decade of $p$ gives three decades of error rate), the uncoded one like $p$.}
+\label{fig:bc-perf}
+\end{figure}
+
+\begin{keyresult}
+\textbf{BCH codes.} Length $n=2^m-1$, $g(x)$ has roots $\alpha,\dots,\alpha^{2t}$, $\dmin\ge2t+1$ (proved above) and at most $mt$ check bits. Decoding: syndromes $S_j=r(\alpha^j)$, locator polynomial, Chien search. For $(15,7)$: $t=2$, $\dmin=5$.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Assuming a decoder always knows when it fails.} A bounded-distance decoder detects \emph{some} patterns with more than $t$ errors (the $275$ above) but silently miscorrects others (the $180$). A BCH code is usually combined with a detection code such as a CRC to catch these.
+\end{commonmistake}
+
+\begin{intuition}
+A codeword is a polynomial that vanishes at $2t$ chosen points of a big field. An error polynomial with few terms does not vanish there, and the $2t$ values it takes are enough equations to find its few unknown positions, like locating $t$ unknowns from $2t$ measurements.
+\end{intuition}
+
+\begin{chemlens}
+Choosing roots resembles choosing the $2t$ spectral lines a sample must show: a pure sample passes every test, and a contaminated one fails some tests, with the failure pattern revealing the contaminants. Where the analogy fails: an instrument has a noise floor, while here the arithmetic in $\mathrm{GF}(16)$ is exact, and the limit comes from counting: $2t$ equations can solve for at most $t$ unknown positions.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} BCH codes remain in use as short outer codes and in storage systems, for example in flash-memory controllers and as the outer code in some satellite broadcasting standards paired with an LDPC inner code (Chapter~31); details differ by product and are not given here. Larger flash controllers also use LDPC codes.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:bc-lab}
+
+\lstinputlisting[caption={GF(16), minimal polynomials, BCH(15,7), double-error decoding and the effect of three errors.},label={lst:bc-lab}]{code/ch22_bch.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+GF(16) from x^4 + x + 1 (alpha = x):  i, alpha^i as bits b3 b2 b1 b0
+  alpha^0  = 0001
+  alpha^1  = 0010
+  alpha^2  = 0100
+  alpha^3  = 1000
+  alpha^4  = 0011
+  alpha^5  = 0110
+  alpha^6  = 1100
+  alpha^7  = 1011
+  alpha^8  = 0101
+  alpha^9  = 1010
+  alpha^10 = 0111
+  alpha^11 = 1110
+  alpha^12 = 1111
+  alpha^13 = 1101
+  alpha^14 = 1001
+alpha^15 = alpha^0 = 1, so alpha has order 15 (primitive)
+check: alpha^5 * alpha^7 = alpha^12 = 1111, direct table 1111
+conjugacy classes and minimal polynomials
+  m_1(x): roots alpha^[1, 2, 4, 8] : x^4 + x + 1
+  m_3(x): roots alpha^[3, 6, 12, 9] : x^4 + x^3 + x^2 + x + 1
+  m_5(x): roots alpha^[5, 10] : x^2 + x + 1
+  m_7(x): roots alpha^[7, 14, 13, 11] : x^4 + x^3 + 1
+  m_0(x): roots alpha^[0] : x + 1
+BCH codes of length 15: g(x) = lcm of minimal polynomials of alpha^1 .. alpha^(2t)
+  t = 1: (15,11) g = x^4 + x + 1  d_min = 3  (designed >= 3)
+  t = 2: (15,7) g = x^8 + x^7 + x^6 + x^4 + 1  d_min = 5  (designed >= 5)
+  t = 3: (15,5) g = x^10 + x^8 + x^5 + x^4 + x^2 + x + 1  d_min = 7  (designed >= 7)
+  t = 1 code equals the Hamming (15,11) code of Chapter 20 (d_min 3)
+every codeword has S_1..S_4 = 0: True
+message bits m_0..m_6 = 1001101; codeword c_0..c_14 = 100100000110011
+two errors at positions 3 and 10
+  S1 = alpha^12, S3 = alpha^7
+  sigma(x) = 1 + alpha^12 x + alpha^13 x^2
+  roots found at positions [3, 10] -> corrected , correct: True
+all single errors corrected: 15 of 15
+all double errors corrected: 105 of 105
+all 455 triple errors: {'corrected to wrong word': 180, 'failure': 275, 'no error': 0, 'right': 0}
+p = 0.05: BCH(15,7) block error = P(3 or more errors) = 3.620e-02   uncoded 7 bits 3.017e-01
+p = 0.01: BCH(15,7) block error = P(3 or more errors) = 4.158e-04   uncoded 7 bits 6.793e-02
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item $\mathrm{GF}(16)$: powers of $\alpha$ with $\alpha^4=\alpha+1$; add by XOR, multiply by adding exponents mod $15$.
+    \item Minimal polynomials gather conjugates $\beta,\beta^2,\beta^4,\dots$; $g(x)$ is the lcm of $m_1,\dots,m_{2t}$.
+    \item $2t$ consecutive roots give $\dmin\ge2t+1$ (Vandermonde argument).
+    \item Decode: $S_j=r(\alpha^j)$, $\sigma_2=(S_3+S_1^3)/S_1$, Chien search.
+    \item Beyond $t$ errors: failure or miscorrection (lab: $275$ and $180$ of $455$ triples).
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Compute $\alpha^7\cdot\alpha^9$ in $\mathrm{GF}(16)$ and give the answer as a bit pattern.
+
+\exercise[Warm-up] Compute $\alpha^3+\alpha^4$ as a power of $\alpha$.
+
+\exercise[Calculation] Find the conjugates of $\alpha^5$ and its minimal polynomial.
+
+\exercise[Calculation] Give the degree of $g(x)$ and $(n,k)$ for the $t=2$ BCH code of length $15$.
+
+\exercise[Calculation] A received word has $S_1=\alpha^4$ and $S_3=\alpha^{12}$. Find the number and position of the errors.
+
+\exercise[Calculation] Errors occur at positions $1$ and $6$. Find $S_1$ and $S_3$, then $\sigma_2$, and check $\sigma_2=X_1X_2$.
+
+\exercise[Calculation] Compute the block error probability of the $(15,7)$ code at $p=0.01$.
+
+\exercise[Concept] Why does a binary received word satisfy $S_2=S_1^2$?
+
+\exercise[Concept] Why do $2t$ consecutive roots force $\dmin\ge2t+1$?
+
+\exercise[Lab] How many of the $455$ triple errors does the lab decode to a wrong codeword?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{22.1:} $\alpha^{16}=\alpha^{1}=0010$.
+
+\textbf{22.2:} $1000\oplus0011=1011=\alpha^7$.
+
+\textbf{22.3:} Doubling $5$ gives $10$, then $20\equiv5$: conjugates $\alpha^5,\alpha^{10}$. $m_5(x)=(x+\alpha^5)(x+\alpha^{10})=x^2+(\alpha^5+\alpha^{10})x+\alpha^{15}$; $\alpha^5+\alpha^{10}=0110\oplus0111=0001=1$ and $\alpha^{15}=1$, so $m_5=x^2+x+1$.
+
+\textbf{22.4:} $g=m_1m_3$ has degree $4+4=8$; $(n,k)=(15,7)$.
+
+\textbf{22.5:} $S_1^3=\alpha^{12}=S_3$, so one error, at position $\log_\alpha S_1=4$.
+
+\textbf{22.6:} $X_1=\alpha$, $X_2=\alpha^6$. $S_1=\alpha+\alpha^6=0010\oplus1100=1110=\alpha^{11}$. $S_3=\alpha^3+\alpha^{18}=\alpha^3+\alpha^3=0$. Then $\sigma_2=(0+S_1^3)/S_1=S_1^2=\alpha^{22}=\alpha^7$, and $X_1X_2=\alpha^7$. They agree.
+
+\textbf{22.7:} $q=0.99$: $q^{13}=0.877521$, $q^{14}=0.868746$, $q^{15}=0.860058$. $P(\le2)=0.860058+0.130312+0.009214=0.999584$, so $P_{\mathrm{block}}=4.16\times10^{-4}$ (lab: $4.158\times10^{-4}$).
+
+\textbf{22.8:} $S_2=r(\alpha^2)=\sum_ir_i\alpha^{2i}=\bigl(\sum_ir_i\alpha^i\bigr)^2=S_1^2$ because squaring distributes over addition in characteristic $2$ and $r_i^2=r_i$.
+
+\textbf{22.9:} A codeword of weight $w\le2t$ would give $w$ equations $\sum X_i^j=0$ with a non-singular Vandermonde matrix, forcing all $w$ ones to be zero, a contradiction.
+
+\textbf{22.10:} $180$ (and $275$ declared failures).
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+The original constructions are \citet{bose1960} and \citet{hocquenghem1959}. A full treatment, including decoding for any $t$ by the Berlekamp--Massey algorithm \citep{massey1969}, is in \citet{lincostello2004}. Chapter~23 applies the same ideas with symbols in $\mathrm{GF}(2^m)$ instead of bits.

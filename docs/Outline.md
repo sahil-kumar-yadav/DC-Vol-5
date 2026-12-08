@@ -29,13 +29,13 @@ Writing batches: 1-6, 7-13, 14-20, 21-27, 28-34, 35-40.
 | 18 | Generator and Parity-Check Matrices | Draft |
 | 19 | Syndrome Decoding | Draft |
 | 20 | Hamming Codes | Draft |
-| 21 | Cyclic Codes | Planned |
-| 22 | BCH Codes | Planned |
-| 23 | Reed-Solomon Codes | Planned |
-| 24 | Burst Error Correction | Planned |
-| 25 | Convolutional Codes | Planned |
-| 26 | Trellis Representation | Planned |
-| 27 | Viterbi Algorithm | Planned |
+| 21 | Cyclic Codes | Draft |
+| 22 | BCH Codes | Draft |
+| 23 | Reed-Solomon Codes | Draft |
+| 24 | Burst Error Correction | Draft |
+| 25 | Convolutional Codes | Draft |
+| 26 | Trellis Representation | Draft |
+| 27 | Viterbi Algorithm | Draft |
 | 28 | Sequential Decoding | Planned |
 | 29 | BCJR Algorithm | Planned |
 | 30 | Turbo Codes | Planned |

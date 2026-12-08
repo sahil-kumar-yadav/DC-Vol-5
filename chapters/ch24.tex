@@ -1,0 +1,255 @@
+\chapter{Burst Error Correction}
+\label{ch:burst-error-correction}
+
+\begin{prerequisites}
+Chapter~\ref{ch:cyclic-codes} (polynomial codes, syndromes as remainders), Chapter~\ref{ch:syndrome-decoding} (syndrome table) and the Gilbert--Elliott burst channel of Chapter~\ref{ch:channel-models}.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Define the length of a burst and count burst patterns.
+    \item Prove that a polynomial code with $r$ check bits detects every burst of length $\le r$, and find the share of longer bursts it misses.
+    \item Prove the Reiger bound $n-k\ge2b$.
+    \item Build a Fire code and check that it corrects bursts of length $\le b$.
+    \item Say how Reed--Solomon codes and interleaving also handle bursts.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Errors Come in Clumps}
+\label{sec:bu-motivation}
+
+\paragraph{The problem it solves.} Fades, scratches on a disc and impulse noise damage a run of neighbouring bits rather than bits chosen independently (Chapter~\ref{ch:channel-models}). A code built for independent errors ($t$ errors anywhere) wastes redundancy on that: a burst of $5$ errors in a row is five errors to a BCH code, yet it is a very special pattern. A code designed for bursts can protect against it with far fewer check bits.
+
+\paragraph{Terms.} A \emph{burst of length $\ell$} is an error pattern whose first and last errors are $\ell$ positions apart (counting both): the pattern lies inside a window of $\ell$ consecutive positions, and its first and last bits of that window are both errors; the bits in between may be errors or not. For instance $0010110100$ has ones at positions $2,4,5,7$: the burst runs from $2$ to $7$, so $\ell=6$. A \emph{cyclic burst} is allowed to wrap round the end of the block.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.55cm,y=0.55cm,every node/.style={font=\scriptsize}]
+\foreach \i/\b in {0/0,1/0,2/1,3/0,4/1,5/1,6/0,7/1,8/0,9/0}{
+  \draw[thick] (\i,0) rectangle (\i+1,1);
+  \node at (\i+0.5,0.5) {\b};
+}
+\foreach \i in {2,4,5,7}{\draw[thick,fill=red!30] (\i,0) rectangle (\i+1,1); \node at (\i+0.5,0.5) {1};}
+\draw[decorate,decoration={brace,amplitude=4pt},thick] (2,1.2) -- (8,1.2) node[midway,above=4pt] {burst of length $\ell=6$};
+\end{tikzpicture}
+\caption{An error pattern $0010110100$. The first error is at position $2$, the last at position $7$, so the burst has length $6$ although it contains only four errors.}
+\label{fig:bu-def}
+\end{figure}
+
+\section{Detecting Bursts: Polynomial Codes}
+\label{sec:bu-detect}
+
+\paragraph{Claim.} A cyclic (or shortened cyclic) code with generator $g(x)$ of degree $r=n-k$ and $g_0=1$ detects every burst of length $\ell\le r$.
+
+\paragraph{Proof.} A burst of length $\ell$ is $e(x)=x^sb(x)$ with $\deg b=\ell-1$ and $b(0)=1$. It is undetected iff $e$ is a codeword, i.e.\ iff $g(x)\mid x^sb(x)$. The polynomial $g$ has $g(0)=1$, so $x$ does not divide it and no factor of $g$ divides $x^s$; hence $g\mid b(x)$. But $b\ne0$ has degree $\ell-1<r=\deg g$ for $\ell\le r$, and a non-zero polynomial of lower degree cannot be a multiple of $g$. $\square$
+
+\paragraph{Longer bursts.} For $\ell=r+1$, $b$ has degree $r$, so $g\mid b$ forces $b=g$: only one of the $2^{r-1}$ possible bursts (the ends are fixed, the $r-1$ middle bits are free) escapes. For $\ell>r+1$, $b=qg$ with $q$ of degree $\ell-1-r$ and $q(0)=1$: there are $2^{\ell-r-2}$ such $q$ among $2^{\ell-2}$ bursts. The missed share is therefore
+\[
+  \frac{1}{2^{r-1}}\ (\ell=r+1),\qquad\frac{2^{\ell-r-2}}{2^{\ell-2}}=2^{-r}\ (\ell>r+1).
+\]
+The lab confirms this for $g=x^3+x+1$ ($r=3$):
+
+\begin{table}[H]
+\centering
+\caption{Bursts missed by a polynomial code with $r=3$ check bits (lab). The last column is $2^{-r}=0.125$ except at $\ell=r+1$.}
+\label{tab:bu-missed}
+\begin{tabular}{cccc}
+\toprule
+length $\ell$ & burst patterns & missed & fraction missed\\\midrule
+1--3 & $1,1,2$ & $0$ & $0$\\
+4 & $4$ & $1$ & $0.2500$\\
+5 & $8$ & $1$ & $0.1250$\\
+6 & $16$ & $2$ & $0.1250$\\
+7 & $32$ & $4$ & $0.1250$\\
+8 & $64$ & $8$ & $0.1250$\\\bottomrule
+\end{tabular}
+\end{table}
+
+The one burst of length $4$ that gets through is $g(x)=1+x+x^3$ itself. For long bursts the code behaves as if the remainder were a random $r$-bit number, missing $2^{-r}$ of them.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\textwidth,height=5cm,ybar,bar width=10pt,xlabel={burst length $\ell$},ylabel={fraction missed},xmin=0.4,xmax=8.6,ymin=0,ymax=0.3,xtick={1,...,8},ytick={0,0.125,0.25},yticklabels={0,$2^{-3}$,$2^{-2}$},grid=major,grid style={gray!25}]
+\addplot[fill=blue!40] coordinates {(1,0) (2,0) (3,0) (4,0.25) (5,0.125) (6,0.125) (7,0.125) (8,0.125)};
+\end{axis}
+\end{tikzpicture}
+\caption{Share of bursts of each length that a polynomial code with $r=3$ check bits fails to detect. All bursts up to $r$ are caught; the share then settles at $2^{-r}$ after a bump at $\ell=r+1$.}
+\label{fig:bu-missed}
+\end{figure}
+
+\begin{sanitycheck}
+Counting cross-check at $\ell=r+1=4$: the missed burst count is $1$ out of $2^{\ell-2}=4$, giving $0.25=2^{-(r-1)}$, as in the table. For $\ell=5$: $b=qg$ with $q=1+x$ (degree $1$, $q(0)=1$): one polynomial, $(1+x)(1+x+x^3)=1+x^2+x^3+x^4$; out of $8$. \emph{Table and formula agree.}
+\end{sanitycheck}
+
+\section{How Much Redundancy Does Burst Correction Need?}
+\label{sec:bu-reiger}
+
+\paragraph{Reiger bound.} A linear $(n,k)$ code that corrects every burst of length $\le b$ needs
+\begin{equation}
+  n-k\ge2b.
+  \label{eq:bu-reiger}
+\end{equation}
+
+\paragraph{Proof.} Look only at words whose ones lie in the first $2b$ positions. If two different such words $\mathbf u,\mathbf v$ had the same syndrome, then $\mathbf u+\mathbf v$ would be a non-zero codeword supported in the first $2b$ positions. Split it as $\mathbf w_1+\mathbf w_2$ with $\mathbf w_1$ in positions $0..b-1$ and $\mathbf w_2$ in positions $b..2b-1$. Each is a burst of length $\le b$ (or zero, not both). Then $\mathbf w_1$ and $\mathbf w_2$ have the same syndrome (their sum is a codeword), so a decoder cannot tell which of two correctable bursts occurred, or, if one is zero, the other is itself a codeword and looks like no error. That contradicts burst-$b$ correction. So the $2^{2b}$ words supported on $2b$ positions have $2^{2b}$ different syndromes. There are only $2^{n-k}$ syndromes, so $2^{2b}\le2^{n-k}$. $\square$
+
+\paragraph{A counting bound.} The number of non-zero cyclic bursts of length $\le b$ is $n\cdot2^{b-1}$: for each start there is one burst of length $1$ and $2^{\ell-2}$ of length $\ell\ge2$, together $1+\sum_{\ell=2}^b2^{\ell-2}=2^{b-1}$. They need distinct non-zero syndromes: $n\,2^{b-1}\le2^{n-k}-1$.
+
+\section{The Fire Code}
+\label{sec:bu-fire}
+
+\paragraph{Construction.} Fire's codes (Fire, 1959; quoted without proof) take
+\[
+  g(x)=(x^{2b-1}+1)\,p(x),
+\]
+with $p(x)$ irreducible of degree $m\ge b$ and period $\rho$ not divisible by $2b-1$. The block length is $n=\mathrm{lcm}(2b-1,\rho)$ and $n-k=2b-1+m$. They correct all (cyclic) bursts of length $\le b$. For $b=2$: $2b-1=3$, $p=x^3+x+1$ with period $7$, so $n=21$ and
+\[
+  g(x)=(x^3+1)(x^3+x+1)=x^6+x^4+x+1,\qquad(n,k)=(21,15).
+\]
+The lab checks that $g$ divides $x^{21}+1$ and builds the syndrome table of all cyclic bursts:
+
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+$b$ & burst patterns of length $\le b$ & distinct, non-zero syndromes?\\\midrule
+$1$ & $21$ & yes\\
+$2$ & $42$ & yes\\
+$3$ & $84$ & no ($84>63$ available)\\\bottomrule
+\end{tabular}
+\end{center}
+So this code corrects bursts of length up to $2$ but not $3$: the counting bound $21\cdot2^{2}=84>2^6-1=63$ already forbids $b=3$ for \emph{any} $(21,15)$ code. The Reiger bound $n-k\ge4$ ($b=2$) is satisfied with room: Fire pays $6$ check bits where $4$ is the minimum.
+
+\begin{workedexample}[Decoding a burst]
+Take the Fire codeword $c$ obtained by systematic encoding (the lab uses a $15$-bit message). The channel flips bits $9$ and $10$ (a burst of length $2$). Then $s(x)=r(x)\bmod g(x)=e(x)\bmod g(x)$ with $e=x^9+x^{10}$. The lab prints the syndrome $100010$ (written $s_0$ first) and the table lookup returns exactly positions $\{9,10\}$; flipping them restores $c$. A burst across the block boundary, bits $20$ and $0$, is also corrected, because we allowed cyclic bursts.
+\end{workedexample}
+
+\begin{sanitycheck}
+The code works at $b=2$: $42$ distinct non-zero syndromes among the $63$ possible, all different (checked by the lab). It cannot work at $b=3$: $84>63$. The first inequality is a verification; the second is a proof by counting. \emph{Both are consistent with the Reiger bound and the counting bound.}
+\end{sanitycheck}
+
+\paragraph{A longer example.} For $b=3$ the construction gives $2b-1=5$ and $p=x^3+x+1$, $\rho=7$, $n=35$, $n-k=5+3=8$: a $(35,27)$ code. Here $35\cdot2^{2}=140\le255$; one checks (Exercise~24.5) that all $140$ bursts of length $\le3$ have distinct syndromes.
+
+\section{Other Ways to Meet Bursts}
+\label{sec:bu-others}
+
+\begin{itemize}
+    \item \textbf{Reed--Solomon codes} (Chapter~\ref{ch:reed-solomon-codes}): a burst touches few symbols, so a symbol code with $t$ symbol errors corrects a burst of up to $(t-1)m+1$ bits however it is aligned.
+    \item \textbf{Interleaving} (Chapter~37): write $\lambda$ codewords row by row and send column by column. A burst of $\ell$ bits then puts at most $\lceil\ell/\lambda\rceil$ errors in each codeword, so an ordinary $t$-error code corrects bursts up to about $\lambda t$.
+\end{itemize}
+
+\begin{keyresult}
+\textbf{Bursts.} A burst of length $\ell$ lies in a window of $\ell$ bits with both ends in error. A polynomial code with $r$ check bits detects all bursts $\ell\le r$ and misses a share $2^{-r}$ of longer ones. Correcting all bursts $\le b$ needs $n-k\ge2b$; Fire codes achieve it with $n-k=2b-1+m$.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Confusing burst length with number of errors.} A burst of length $6$ may contain only $2$ errors (its two ends). Burst codes are judged by length, and an independent-error code would have to be built for $2$ errors only if it knew the positions.
+\end{commonmistake}
+
+\begin{intuition}
+Bursts are rare shapes among all error patterns: there are $\binom n\ell$ ways to place $\ell$ errors but only about $n\,2^{\ell-2}$ bursts of length $\ell$. A code that serves only these shapes needs far fewer distinct syndromes.
+\end{intuition}
+
+\begin{chemlens}
+A burst is like a scratch across a gel: the damaged lanes are neighbours. A scheme that spaces replicate samples apart (interleaving) survives the scratch, as does a symbol code that treats a whole lane as one unit. Where the analogy fails: a scratch has a physical direction and width, while a burst's ``width'' $\ell$ is just a count between the first and last bad bit.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} CRC polynomials are used throughout communication and storage standards to detect bursts, as in Section~\ref{sec:bu-detect}. Fire codes are of historical and teaching value; most current systems use Reed--Solomon codes or interleaving together with a random-error code (Chapters~36 and~37).
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:bu-lab}
+
+\lstinputlisting[caption={Burst detection by a polynomial code, and a Fire code $(21,15)$ that corrects bursts of length $2$.},label={lst:bu-lab}]{code/ch24_burst.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+polynomial code with g(x) = x^3 + x + 1, r = n - k = 3 check bits
+a burst of length l is x^s b(x) with b(0) = b(l-1) = 1; it is missed iff g divides b(x)
+length  patterns b(x)  missed  fraction missed   2^-r = 0.1250
+   1         1          0      0.0000
+   2         1          0      0.0000
+   3         2          0      0.0000
+   4         4          1      0.2500
+   5         8          1      0.1250
+   6        16          2      0.1250
+   7        32          4      0.1250
+   8        64          8      0.1250
+g itself, 1 + x + x^3, is the one length-4 burst that goes unnoticed
+Fire code with b = 2: g(x) = (x^3 + 1)(x^3 + x + 1) = x^6 + x^4 + x + 1
+  degree 6 so (n, k) = (21, 15); g divides x^21 + 1: True
+  bursts of length <= 1:  21 patterns, syndromes distinct and non-zero: True   (non-zero syndromes available: 63)
+  bursts of length <= 2:  42 patterns, syndromes distinct and non-zero: True   (non-zero syndromes available: 63)
+  bursts of length <= 3:  84 patterns, syndromes distinct and non-zero: False   (non-zero syndromes available: 63)
+a Fire codeword has zero syndrome: True
+burst of length 2 at positions 9 and 10: syndrome 100010 (s_0 first)
+  table gives burst positions [9, 10]
+  corrected word equals sent word: True
+burst wrapping around the block end (positions 20 and 0): corrected: True
+burst-correcting ability needs n - k >= 2b (Reiger bound); the Fire code has n - k = 6
+  b = 1: n - k >= 2; non-zero burst patterns of length <= 1 per block of 21: 21
+  b = 2: n - k >= 4; non-zero burst patterns of length <= 2 per block of 21: 42
+  b = 3: n - k >= 6; non-zero burst patterns of length <= 3 per block of 21: 84
+  b = 4: n - k >= 8; non-zero burst patterns of length <= 4 per block of 21: 168
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item A burst of length $\ell$ fits in a window of $\ell$ bits and starts and ends with an error.
+    \item A polynomial code with $r$ check bits detects all bursts of length $\le r$ and misses $2^{-r}$ of longer ones.
+    \item Reiger bound: burst-$b$ correction needs $n-k\ge2b$.
+    \item Fire code $(21,15)$: $g=(x^3+1)(x^3+x+1)$, corrects bursts $\le2$ (lab); the counting bound rules out $b=3$.
+    \item RS codes and interleaving are the practical answers in modern systems.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Find the burst length of the pattern $0010110100$.
+
+\exercise[Warm-up] A $16$-bit CRC is used. What burst lengths are always detected, and what share of longer bursts is missed?
+
+\exercise[Calculation] For $g=x^3+x+1$ what is the shortest burst that goes undetected, and what is its pattern?
+
+\exercise[Calculation] What is the smallest $n-k$ that the Reiger bound allows for $b=5$?
+
+\exercise[Calculation] For $b=3$ the Fire code uses $g=(x^5+1)(x^3+x+1)$. Give $n$, $k$, and the number of burst patterns of length $\le3$. Is the counting bound satisfied?
+
+\exercise[Calculation] The $(21,15)$ Fire code: give its rate and the ratio of the Reiger minimum $2b$ to its $n-k$.
+
+\exercise[Calculation] How many cyclic burst patterns of length $\le b$ exist for $n=21$ and $b=4$? Can a $(21,15)$ code correct them?
+
+\exercise[Concept] Why does the detection proof need $g(0)=1$?
+
+\exercise[Concept] Why are Reed--Solomon codes good against bursts although they were not designed for them?
+
+\exercise[Lab] In the lab, how many of the $8$ bursts of length $5$ are missed by the $r=3$ code?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{24.1:} Ones at positions $2,4,5,7$; first $2$, last $7$: $\ell=7-2+1=6$.
+
+\textbf{24.2:} All bursts of length $\le16$ are detected. Length $17$: a share $2^{-15}=3.05\times10^{-5}$ is missed; length $\ge18$: $2^{-16}=1.53\times10^{-5}$.
+
+\textbf{24.3:} Length $4$, the pattern $g$ itself: $1101$ (that is $1+x+x^3$, with the first bit $c_0$ first).
+
+\textbf{24.4:} $n-k\ge2b=10$.
+
+\textbf{24.5:} $\deg g=5+3=8$; $n=\mathrm{lcm}(5,7)=35$; $k=27$. Bursts of length $\le3$: $n\cdot2^{b-1}=35\cdot4=140$. Counting bound: $140\le2^8-1=255$, satisfied. (A direct run of the lab method confirms that all $140$ syndromes are distinct and non-zero.)
+
+\textbf{24.6:} Rate $15/21=0.714$; $2b/(n-k)=4/6=0.667$.
+
+\textbf{24.7:} $21\cdot2^{3}=168$ patterns (the lab prints $168$ for $b=4$). A $(21,15)$ code has only $63$ non-zero syndromes: no.
+
+\textbf{24.8:} If $g(0)=0$ then $x$ divides $g$, and the burst $x^s b(x)$ with $s\ge1$ could be a multiple of $g$ without $g$ dividing $b(x)$; we could not remove $x^s$.
+
+\textbf{24.9:} A burst of bits covers only a few symbols, and the RS guarantee counts symbols, not bits.
+
+\textbf{24.10:} $1$ of $8$ ($0.125$).
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Burst-correcting codes, including the Fire codes (P.~Fire, 1959; reference not in our bibliography), and the Reiger bound are treated in \citet{lincostello2004}. Chapter~37 shows how interleaving turns a random-error code into a burst-correcting one.

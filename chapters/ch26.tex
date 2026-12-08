@@ -1,0 +1,263 @@
+\chapter{Trellis Representation}
+\label{ch:trellis-representation}
+
+\begin{prerequisites}
+Chapter~\ref{ch:convolutional-codes} (encoder, state diagram, free distance) and Chapter~\ref{ch:hamming-distance} (maximum-likelihood decoding is nearest-codeword decoding on a binary symmetric channel).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Unroll a state diagram into a trellis and read codewords as paths.
+    \item Count the edges and paths of a terminated trellis.
+    \item Compute the distance of a path from a received sequence as a sum of branch distances.
+    \item Explain why the trellis makes maximum-likelihood decoding cheap.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Putting Time on the Diagram}
+\label{sec:tr-motivation}
+
+\paragraph{The problem it solves.} The state diagram of Chapter~\ref{ch:convolutional-codes} is compact but it forgets \emph{when} each edge was used. A decoder must compare the received sequence with paths, step by step in time. The \emph{trellis} copies the states once for every time step and draws the allowed edges between consecutive copies; every path through it is a codeword.
+
+\paragraph{Terms.} A \emph{stage} is one time step. A \emph{node} is a state at a stage. A \emph{branch} joins a node at stage $t-1$ to a node at stage $t$ and is labelled with the input bit and the output pair. A \emph{path} is a chain of branches from the start node to the end node.
+
+\section{The Terminated Trellis}
+\label{sec:tr-terminated}
+
+We take $4$ message bits and the $2$ flushing zeros, six stages in all, starting and ending in state $a=00$. At each stage a state can be reached only if it can be reached from state $a$ in that many steps. The lab prints the reachable states:
+
+\begin{center}
+\begin{tabular}{c|ccccccc}
+stage & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$\\\hline
+states & $a$ & $a,b$ & $a,b,c,d$ & $a,b,c,d$ & $a,b,c,d$ & $a,c$ & $a$
+\end{tabular}
+\end{center}
+
+The trellis is narrow at the ends: at the start only $a$ is available, and in the tail the input is forced to $0$, which squeezes the four states back to one. In the middle it has four nodes per stage and each node has two branches out (input $0$ or $1$). Solid lines below are input $0$, dashed lines input $1$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.82,every node/.style={font=\scriptsize}]
+\draw[gray!70] (0.0,0.00) -- (1.9,0.00);
+\draw[gray!70,dashed] (0.0,0.00) -- (1.9,-1.15);
+\draw[gray!70] (1.9,-1.15) -- (3.8,-2.30);
+\draw[gray!70,dashed] (1.9,-1.15) -- (3.8,-3.45);
+\draw[gray!70] (1.9,0.00) -- (3.8,0.00);
+\draw[gray!70,dashed] (1.9,0.00) -- (3.8,-1.15);
+\draw[gray!70] (3.8,-2.30) -- (5.7,0.00);
+\draw[gray!70,dashed] (3.8,-2.30) -- (5.7,-1.15);
+\draw[gray!70] (3.8,-1.15) -- (5.7,-2.30);
+\draw[gray!70,dashed] (3.8,-1.15) -- (5.7,-3.45);
+\draw[gray!70] (3.8,-3.45) -- (5.7,-2.30);
+\draw[gray!70,dashed] (3.8,-3.45) -- (5.7,-3.45);
+\draw[gray!70] (3.8,0.00) -- (5.7,0.00);
+\draw[gray!70,dashed] (3.8,0.00) -- (5.7,-1.15);
+\draw[gray!70] (5.7,-1.15) -- (7.6,-2.30);
+\draw[gray!70,dashed] (5.7,-1.15) -- (7.6,-3.45);
+\draw[gray!70] (5.7,-2.30) -- (7.6,0.00);
+\draw[gray!70,dashed] (5.7,-2.30) -- (7.6,-1.15);
+\draw[gray!70] (5.7,-3.45) -- (7.6,-2.30);
+\draw[gray!70,dashed] (5.7,-3.45) -- (7.6,-3.45);
+\draw[gray!70] (5.7,0.00) -- (7.6,0.00);
+\draw[gray!70,dashed] (5.7,0.00) -- (7.6,-1.15);
+\draw[gray!70] (7.6,-2.30) -- (9.5,0.00);
+\draw[gray!70] (7.6,-1.15) -- (9.5,-2.30);
+\draw[gray!70] (7.6,-3.45) -- (9.5,-2.30);
+\draw[gray!70] (7.6,0.00) -- (9.5,0.00);
+\draw[gray!70] (9.5,-2.30) -- (11.4,0.00);
+\draw[gray!70] (9.5,0.00) -- (11.4,0.00);
+\draw[red!80!black,line width=1.6pt] (0,0) -- (1.9,-1.15) -- (3.8,-2.30) -- (5.7,-1.15) -- (7.6,-3.45) -- (9.5,-2.30) -- (11.4,0);
+\foreach \t in {0,...,6}{\node[above] at (\t*1.9,0.25) {stage \t};}
+\foreach \t in {0}{\fill (0,0) circle (2.5pt);}
+\foreach \t/\s in {1/0,1/1,2/0,2/1,2/2,2/3,3/0,3/1,3/2,3/3,4/0,4/1,4/2,4/3,5/0,5/2,6/0}{\fill (\t*1.9,-\s*1.15) circle (2.5pt);}
+\node[left] at (-0.2,0) {$a$};
+\node[left] at (-0.2,-1.15) {$b$};
+\node[left] at (-0.2,-2.30) {$c$};
+\node[left] at (-0.2,-3.45) {$d$};
+\end{tikzpicture}
+\caption{The terminated trellis of the $(7,5)$ code for $4$ message bits and $2$ tail bits. Solid: input $0$; dashed: input $1$. The thick path is the message $1011$: states $a,b,c,b,d,c,a$ and outputs $11,10,00,01,01,11$.}
+\label{fig:tr-trellis}
+\end{figure}
+
+\paragraph{Counting.} The number of branches between stages is $2,4,8,8,4,2$, total $28$, (the tail stages allow only input $0$, and the early stages only a few states). There are $2^4=16$ paths from the first to the last node, one for each message, as the lab prints. In general for $k\ge2$ message bits the branch count is $2+4+8(k-2)+4+2=8k-4$, so it grows \emph{linearly} in $k$ while the number of paths $2^k$ grows exponentially.
+
+\begin{table}[H]
+\centering
+\caption{Paths against branches in the terminated trellis of the $(7,5)$ code. Branches $=8k-4$ (checked for $k=4$: $28$).}
+\label{tab:tr-counts}
+\begin{tabular}{rrr}
+\toprule
+message bits $k$ & paths $2^k$ & branches $8k-4$\\\midrule
+$4$ & $16$ & $28$\\
+$10$ & $1\,024$ & $76$\\
+$20$ & $1\,048\,576$ & $156$\\
+$100$ & $1.27\times10^{30}$ & $796$\\\bottomrule
+\end{tabular}
+\end{table}
+
+(The lab prints a slightly looser bound, $8(k+2)$ edges, which is also correct but not tight.)
+
+\section{One Branch of a Stage}
+\label{sec:tr-section}
+
+Every full stage looks the same. With input/output labels:
+\begin{center}
+\begin{tabular}{c|cc}
+from & input $0$ & input $1$\\\hline
+$a$ & $0/00\to a$ & $1/11\to b$\\
+$b$ & $0/10\to c$ & $1/01\to d$\\
+$c$ & $0/11\to a$ & $1/00\to b$\\
+$d$ & $0/01\to c$ & $1/10\to d$
+\end{tabular}
+\end{center}
+This is the table of the state diagram again; the trellis is that table copied $T$ times.
+
+\section{Path Distance as a Sum of Branch Distances}
+\label{sec:tr-metric}
+
+On a binary symmetric channel with $p<\tfrac12$ the most likely message is the one whose coded sequence is nearest in Hamming distance to the received sequence (Chapter~\ref{ch:hamming-distance}). Because the coded sequence is the concatenation of branch labels, the distance is a sum over stages:
+\begin{equation}
+  d_{\mathrm H}(\mathbf r,\mathbf v)=\sum_{t=1}^{T}d_{\mathrm H}(\mathbf r_t,\mathbf v_t).
+  \label{eq:tr-sum}
+\end{equation}
+Each term is the distance between the received pair $\mathbf r_t$ and the label $\mathbf v_t$ of the branch used at stage $t$. This additive structure is what the Viterbi algorithm exploits in Chapter~27.
+
+\begin{workedexample}[Distance of two paths]
+Send the message $1011$: the coded sequence is $11\,10\,00\,01\,01\,11$. Suppose the channel flips the second bit of stage $2$ and of stage $5$, so the received sequence is $11\,11\,00\,01\,00\,11$. The distances of the path of $1011$ from it, stage by stage, are: $11$ vs $11$: $0$; $10$ vs $11$: $1$; $00$ vs $00$: $0$; $01$ vs $01$: $0$; $01$ vs $00$: $1$; $11$ vs $11$: $0$. Total $2$ (the two channel errors). The path of $1101$ has outputs $11\,01\,01\,00\,10\,11$: distances $0,\,1,\,1,\,1,\,1,\,0$, total $4$ (lab: $4$). The all-zero message has $00\,00\,00\,00\,00\,00$: total weight of the received sequence $2+2+0+1+0+2=7$ (lab: $7$).
+\end{workedexample}
+
+\paragraph{Brute-force decoding (lab).} Compare the received sequence with all $16$ paths. The lab's table of distances begins $2$ (message $1011$), $4$ ($1101$), $5$ (four messages), and ends with $12$; there is one best path, and it is the transmitted message. The runner-up is $2$ further away.
+
+\begin{sanitycheck}
+Two errors, $d_{\mathrm{free}}=5$: any other path differs from the sent one in at least $5$ coded bits, so its distance from the received word is at least $5-2=3$. The lab's runner-up has distance $4\ge3$. \emph{The decoder cannot be fooled by $2$ errors, consistent with $d_{\mathrm{free}}=5$.}
+\end{sanitycheck}
+
+\begin{keyresult}
+\textbf{Trellis.} The trellis is the state diagram unrolled in time. Every codeword is a path; the Hamming distance to the received sequence is a sum of branch distances. The trellis has $\approx8$ branches per message bit but $2^k$ paths in all.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Treating the first and last stages like the middle.} At the start only the zero state exists and in the tail the input is forced; branch counts $2,4,8,8,4,2$ are not $8$ per stage. If you count $8$ per stage you overcount.
+\end{commonmistake}
+
+\begin{intuition}
+The trellis is a road map in which every route from the start to the end is a legal codeword. Decoding becomes ``find the cheapest route'' where the cost of each road segment is how much its label disagrees with what was received. The number of routes is astronomical, but the map has few junctions, so a smart traveller never needs to list them all.
+\end{intuition}
+
+\begin{chemlens}
+A trellis resembles a reaction network with a small number of intermediates at each stage: many different synthesis routes pass through the same intermediate, and the cost of the best route to an intermediate does not depend on which earlier route led there. Where the analogy fails: in a reaction the yields multiply, while in the trellis the distances add (and with soft decisions the squared distances add).
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Trellises are the working data structure of decoders for convolutional codes and for turbo codes (Chapters~29 and~30). Block codes also have trellises, but they are usually much wider than that of a convolutional code of the same rate, so they are rarely used for decoding long block codes.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:tr-lab}
+
+\lstinputlisting[caption={The trellis of the $(7,5)$ code: reachable states, one stage, all $16$ paths and brute-force maximum-likelihood decoding.},label={lst:tr-lab}]{code/ch26_trellis.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+states: a = 00, b = 10, c = 01, d = 11  (state = last two inputs)
+  stage 0: reachable states a
+  stage 1: reachable states a b
+  stage 2: reachable states a b c d
+  stage 3: reachable states a b c d
+  stage 4: reachable states a b c d
+  stage 5: reachable states a c
+  stage 6: reachable states a
+one full stage has 4 states x 2 branches = 8 edges (input / output):
+  from a:  0/00 -> a   1/11 -> b
+  from b:  0/10 -> c   1/01 -> d
+  from c:  0/11 -> a   1/00 -> b
+  from d:  0/01 -> c   1/10 -> d
+paths through the terminated trellis: 16 = 2^4; each is a codeword of length 12
+minimum distance between the 16 codewords: 5
+sent message 1011, coded: 11 10 00 01 01 11
+received (two bit errors):  11 11 00 01 00 11
+Hamming distance from the received word to every path (smallest first):
+  message 1011  distance 2
+  message 1101  distance 4
+  message 0101  distance 5
+  message 1001  distance 5
+  message 1100  distance 5
+  message 1111  distance 5
+  message 0001  distance 6
+  message 0100  distance 6
+  message 0111  distance 6
+  message 1000  distance 6
+  message 1110  distance 6
+  message 0000  distance 7
+  message 0011  distance 7
+  message 0110  distance 7
+  message 1010  distance 7
+  message 0010  distance 12
+closest path is message 1011 -> decoded correctly: True ; runner-up distance 4
+brute force compares 16 paths for 4 message bits;
+    4 message bits: 2^4 = 1.600e+01 paths, but at most 48 edges in the trellis
+   10 message bits: 2^10 = 1.024e+03 paths, but at most 96 edges in the trellis
+   20 message bits: 2^20 = 1.049e+06 paths, but at most 176 edges in the trellis
+  100 message bits: 2^100 = 1.268e+30 paths, but at most 816 edges in the trellis
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item The trellis is the state diagram repeated once per stage; codewords are paths.
+    \item For $k=4$: stages $6$, branches $28$, paths $16$; in general $8k-4$ branches and $2^k$ paths.
+    \item Path distance to the received word is a sum of branch distances.
+    \item Brute force over all paths is exponential; the trellis structure will make it linear.
+    \item The minimum distance between the $16$ codewords is $5=d_{\mathrm{free}}$ (lab).
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] How many stages does the terminated trellis have for $10$ message bits?
+
+\exercise[Warm-up] How many paths does it have?
+
+\exercise[Calculation] How many branches does it have for $k=10$?
+
+\exercise[Calculation] List the state sequence and the outputs for the message $1101$ (with tail).
+
+\exercise[Calculation] Compute the distance from $11\,11\,00\,01\,00\,11$ to the path of $1101$.
+
+\exercise[Calculation] Compute the distance from the same received sequence to the all-zero path.
+
+\exercise[Calculation] The received sequence is $11\,10\,00\,01\,01\,11$ with no errors. What distance does the path of $1101$ have to it?
+
+\exercise[Concept] Why is maximum-likelihood decoding on a binary symmetric channel the same as minimum-distance path search?
+
+\exercise[Concept] Why are the first two and last two stages narrower?
+
+\exercise[Lab] What is the runner-up distance in the lab?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{26.1:} $10+2=12$ stages.
+
+\textbf{26.2:} $2^{10}=1024$.
+
+\textbf{26.3:} $8k-4=76$.
+
+\textbf{26.4:} Inputs $1,1,0,1,0,0$: states $a\to b\to d\to c\to b\to c\to a$; outputs $11,01,01,00,10,11$.
+
+\textbf{26.5:} $11$ vs $11$: $0$; $01$ vs $11$: $1$; $01$ vs $00$: $1$; $00$ vs $01$: $1$; $10$ vs $00$: $1$; $11$ vs $11$: $0$. Total $4$.
+
+\textbf{26.6:} $2+2+0+1+0+2=7$.
+
+\textbf{26.7:} Path $1101$: $11\,01\,01\,00\,10\,11$ against $11\,10\,00\,01\,01\,11$: $0,2,1,1,2,0$; total $6$.
+
+\textbf{26.8:} By Chapter~\ref{ch:hamming-distance}, with $p<1/2$ the probability of $\mathbf r$ given $\mathbf v$ is $p^d(1-p)^{N-d}$, which decreases with the distance $d$, so the most likely $\mathbf v$ is the nearest.
+
+\textbf{26.9:} At the start only state $a$ exists, so the early stages have few nodes; in the tail the input is forced to $0$, which merges the states back to $a$.
+
+\textbf{26.10:} $4$ (message $1101$).
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+The trellis view of convolutional codes is treated in \citet{lincostello2004} and \citet{proakis2007}. Chapter~27 turns this picture into a fast decoder, and \citet{forney1973} gives the classic tutorial on the algorithm.

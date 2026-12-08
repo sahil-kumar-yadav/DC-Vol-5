@@ -1,0 +1,265 @@
+\chapter{Convolutional Codes}
+\label{ch:convolutional-codes}
+
+\begin{prerequisites}
+Chapter~\ref{ch:linear-block-codes} (linearity over $\Ftwo$) and Chapter~\ref{ch:hamming-distance} (Hamming distance and weight). No new mathematics is needed; the key tool is a small table of states.
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Describe a convolutional encoder by its shift register and generator polynomials.
+    \item Encode a message, with termination, and compute the rate.
+    \item Draw the state diagram and read branch labels.
+    \item Define the free distance and find it from the state diagram.
+    \item Derive the transfer function of the $(7,5)$ code.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Coding a Stream}
+\label{sec:cv-motivation}
+
+\paragraph{The problem it solves.} A block code needs the whole block before it can encode or decode, and the block length fixes the delay. A \emph{convolutional code} encodes a stream bit by bit: each output depends on the current input and a few earlier ones. It adds redundancy continuously, with a short, fixed delay, and its natural decoder (the Viterbi algorithm, Chapter~27) can use soft channel information easily. Elias \citep{elias1955} introduced the idea.
+
+\paragraph{Terms.} The \emph{rate} is $k/n$: $k$ input bits produce $n$ output bits per step. We use $k=1$, $n=2$. The \emph{memory} $m$ is the number of earlier input bits kept; the \emph{constraint length} $K=m+1$ is the number of input bits that influence one output pair. The \emph{state} is the content of the memory.
+
+\section{The \texorpdfstring{$(7,5)$}{(7,5)} Encoder}
+\label{sec:cv-encoder}
+
+Keep the last two input bits $(u_{t-1},u_{t-2})$. At time $t$ the new bit $u_t$ arrives and two output bits are produced:
+\begin{equation}
+  v_t^{(1)}=u_t\oplus u_{t-1}\oplus u_{t-2},\qquad v_t^{(2)}=u_t\oplus u_{t-2}.
+  \label{eq:cv-enc}
+\end{equation}
+The generator sequences are $\mathbf g_1=111$ and $\mathbf g_2=101$; in octal $7$ and $5$, so this is the ``$(7,5)$ code'' with $m=2$ and $K=3$. In polynomial form $g_1(D)=1+D+D^2$ and $g_2(D)=1+D^2$, where $D$ means ``one step earlier''. Each output stream is the input convolved (mod $2$) with a generator sequence: that gives the name.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},reg/.style={draw,thick,minimum width=1cm,minimum height=0.9cm,fill=blue!8},xor/.style={draw,thick,circle,inner sep=0.5pt}]
+\draw[-{Stealth}] (-1.3,0) node[left]{$u_t$} -- (0.7,0) -- (1.5,0);
+\node[reg] (D1) at (2,0) {$u_{t-1}$};
+\node[reg] (D2) at (4.2,0) {$u_{t-2}$};
+\draw[-{Stealth}] (D1) -- (D2);
+\fill (0.7,0) circle (2pt);
+\draw (D2.east) -- (5.3,0); \fill (5.3,0) circle (2pt);
+\fill (3.1,0) circle (2pt);
+\node[xor] (A) at (3.1,1.5) {$+$};
+\node[xor] (B) at (5.3,1.5) {$+$};
+\node[xor] (C) at (5.3,-1.5) {$+$};
+\draw (0.7,0) -- (0.7,1.5) -- (A.west);
+\draw (A.east) -- (B.west);
+\draw[-{Stealth}] (3.1,0) -- (A.south);
+\draw[-{Stealth}] (5.3,0) -- (B.south);
+\draw (0.7,0) -- (0.7,-1.5) -- (C.west);
+\draw[-{Stealth}] (5.3,0) -- (C.north);
+\draw[-{Stealth}] (B.east) -- ++(1,0) node[right]{$v^{(1)}_t$};
+\draw[-{Stealth}] (C.east) -- ++(1,0) node[right]{$v^{(2)}_t$};
+\end{tikzpicture}
+\caption{The $(7,5)$ rate-$1/2$ encoder. Two delay elements hold $u_{t-1}$ and $u_{t-2}$. The upper adder forms $v^{(1)}=u_t\oplus u_{t-1}\oplus u_{t-2}$ (generator $111$), the lower adder $v^{(2)}=u_t\oplus u_{t-2}$ (generator $101$).}
+\label{fig:cv-encoder}
+\end{figure}
+
+\paragraph{Impulse response.} Feed the single bit $1$ followed by zeros. The outputs are $11,\ 10,\ 11$ and then zeros (lab): the $v^{(1)}$ stream is $1,1,1$ and the $v^{(2)}$ stream is $1,0,1$, the generator sequences. By linearity the encoding of any input is the sum of shifted copies of this impulse response.
+
+\begin{workedexample}[Encoding $1011$ by superposition]
+The input $1011$ has ones at steps $1,3,4$. Add the impulse response $11\,10\,11$ placed at those steps (pairs mod $2$), over six steps (four message steps and two flushing zeros):
+\begin{center}
+\begin{tabular}{lcccccc}
+\toprule
+step & 1 & 2 & 3 & 4 & 5 & 6\\\midrule
+from $u_1$ & 11 & 10 & 11 & & & \\
+from $u_3$ & & & 11 & 10 & 11 & \\
+from $u_4$ & & & & 11 & 10 & 11\\\midrule
+sum & 11 & 10 & 00 & 01 & 01 & 11\\\bottomrule
+\end{tabular}
+\end{center}
+The lab, running the encoder directly, gives $11\ 10\ 00\ 01\ 01\ 11$: the same.
+\end{workedexample}
+
+\paragraph{Termination and rate.} To end in the all-zero state we append $m=2$ zeros (the \emph{tail}). Then $k$ message bits give $2(k+2)$ coded bits and the rate is $k/(2(k+2))$; for $k=4$ it is $4/12=0.3333$ (lab), for $k=100$ it is $100/204=0.490$, tending to $1/2$.
+
+\begin{sanitycheck}
+Linearity (lab): the code of $1011$ plus the code of $0110$ equals the code of $1101$. A quick check on the first pair: $11\oplus00=11$. The second pair of $1011$ is $10$ and of $0110$ is $11$; sum $01$; the code of $1101$ starts $11\,01$. Both agree. \emph{The code is linear.}
+\end{sanitycheck}
+
+\section{The State Diagram}
+\label{sec:cv-state}
+
+The next output pair and the next state depend only on the current state and the new bit. With the state written $(u_{t-1}u_{t-2})$ and four states $a=00$, $b=10$, $c=01$, $d=11$, the lab prints the whole table:
+
+\begin{center}
+\begin{tabular}{c|cccc}
+state & $a=00$ & $b=10$ & $c=01$ & $d=11$\\\hline
+input $0$: output / next & $00/a$ & $10/c$ & $11/a$ & $01/c$\\
+input $1$: output / next & $11/b$ & $01/d$ & $00/b$ & $10/d$
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},st/.style={draw,thick,circle,minimum size=1.1cm,fill=blue!8},>={Stealth[length=2.5mm]}]
+\node[st] (a) at (0,0) {$a$\,00};
+\node[st] (b) at (3.6,2) {$b$\,10};
+\node[st] (c) at (3.6,-2) {$c$\,01};
+\node[st] (d) at (7.2,0) {$d$\,11};
+\draw[->,thick] (a) to[loop left,looseness=6] node[left] {$0/00$} (a);
+\draw[->,thick] (a) -- node[above left] {$1/11$} (b);
+\draw[->,thick] (b) to[bend left=18] node[right,pos=0.4] {$0/10$} (c);
+\draw[->,thick] (c) to[bend left=18] node[left,pos=0.4] {$1/00$} (b);
+\draw[->,thick] (b) -- node[above right] {$1/01$} (d);
+\draw[->,thick] (c) -- node[below left,pos=0.5] {$0/11$} (a);
+\draw[->,thick] (d) -- node[below right] {$0/01$} (c);
+\draw[->,thick] (d) to[loop right,looseness=6] node[right] {$1/10$} (d);
+\end{tikzpicture}
+\caption{State diagram of the $(7,5)$ code. Each edge is labelled input/output. The all-zero path is the loop $0/00$ at $a$.}
+\label{fig:cv-state}
+\end{figure}
+
+Every codeword is a path through this diagram that starts at $a$. With the tail it also ends at $a$.
+
+\section{Free Distance}
+\label{sec:cv-dfree}
+
+\paragraph{The idea.} Two different messages give code sequences whose distance is the number of output bits where the two paths differ. By linearity this distance is the weight of the code sequence of the message difference, so it is enough to measure paths against the all-zero path. The \emph{free distance} $d_{\mathrm{free}}$ is the smallest weight of a path that leaves state $a$ and returns to $a$ (without a zero-input shortcut).
+
+\paragraph{Finding it.} Add up the weights of the edge labels along the path. The path $a\to b\to c\to a$ uses inputs $1,0,0$ and outputs $11,10,11$ of weights $2,1,2$: total $5$. The lab's shortest-path search (Dijkstra on the state diagram, edge cost = output weight) also finds $5$, so $d_{\mathrm{free}}=5$ (and no lighter path exists).
+
+\paragraph{Consequence.} Two distinct paths differ in at least $5$ coded bits, so, as for block codes (Chapter~\ref{ch:minimum-distance-and-error-correction-capability}), a decoder that picks the nearest path is not fooled by any $2$ channel errors in the span of the paths ($2t+1\le5$). The lab's brute force over all $16$ terminated words with $4$ message bits finds the minimum distance $5$ too (Chapter~26).
+
+\paragraph{The transfer function.} Mark each edge by $D^w$ with $w$ its output weight and sum over all paths from $a$ back to $a$. Call $X_b,X_c,X_d$ the sums over paths from the start to each state and write the equations with the edge weights from Figure~\ref{fig:cv-state} (the first edge leaves $a$; the last edge into $a$ carries weight $D^2$):
+\begin{align*}
+  X_b&=D^2+X_c,\\
+  X_c&=D\,X_b+D\,X_d,\\
+  X_d&=D\,X_b+D\,X_d,\\
+  T(D)&=D^2X_c.
+\end{align*}
+The third gives $X_d=DX_b/(1-D)$; then $X_c=DX_b+D^2X_b/(1-D)=DX_b/(1-D)$. The first becomes $X_b\bigl(1-\tfrac{D}{1-D}\bigr)=D^2$, that is $X_b=D^2(1-D)/(1-2D)$, and finally
+\begin{equation}
+  T(D)=D^2X_c=\frac{D^5}{1-2D}=D^5+2D^6+4D^7+8D^8+\cdots=\sum_{w\ge5}2^{w-5}D^w.
+  \label{eq:cv-transfer}
+\end{equation}
+Thus there is $1$ path of weight $5$, $2$ of weight $6$, $4$ of weight $7$, and $2^{w-5}$ of weight $w$. The lab counts these paths by depth-first search up to $14$ steps and finds exactly $1,2,4,8,16,32$ for $w=5,\dots,10$.
+
+\begin{keyresult}
+\textbf{The $(7,5)$ code.} Rate $1/2$, $K=3$, $4$ states, $d_{\mathrm{free}}=5$, transfer function $T(D)=D^5/(1-2D)$: $2^{w-5}$ paths of weight $w$.
+\end{keyresult}
+
+\begin{sanitycheck}
+Expansion check: $D^5(1+2D+4D^2+\cdots)$ has first coefficients $1,2,4$. By hand the weight-$6$ paths have inputs $11$ and $101$ and the weight-$7$ paths have inputs $111,\ 1011,\ 1101,\ 10101$ (found by listing all terminated inputs up to length $8$), which is $2$ and $4$ paths. \emph{The series and the enumeration agree.}
+\end{sanitycheck}
+
+\begin{commonmistake}
+\textbf{Reading ``rate $1/2$'' as exact for finite messages.} The tail and any block end cost $2m$ extra bits, so the true rate of a terminated block is below $1/2$. For a $4$-bit message it is $1/3$; the loss is negligible only for long streams.
+\end{commonmistake}
+
+\begin{intuition}
+A convolutional code is a sliding window over the message. Each coded pair is a small hash of the last three message bits; the overlap between windows spreads the information of one bit over $3$ output pairs, which is why errors in a few pairs can be repaired from the others.
+\end{intuition}
+
+\begin{chemlens}
+Think of a polymer growing one unit at a time, where each new unit's property depends on the previous two. The sequence of properties is a long, overlapping record of the monomer sequence. Where the analogy fails: in a polymer each unit exists physically, while here the memory is a count of states and the ``record'' is what the decoder will compare with the received sequence.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} The standard rate-$1/2$ code with $K=7$, generators $171$ and $133$ (octal), $64$ states and $d_{\mathrm{free}}=10$, has been used in satellite, mobile and wireless standards, for example in some Wi-Fi modes, often together with a Reed--Solomon outer code. Newer systems often replace convolutional codes with turbo, LDPC or polar codes (Chapters~30 to~35), but convolutional codes remain in use in many existing systems. Particular standards are not detailed here.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:cv-lab}
+
+\lstinputlisting[caption={The $(7,5)$ convolutional code: state table, encoding, linearity, free distance by shortest path and path counting.},label={lst:cv-lab}]{code/ch25_convolutional.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+generators: g1 = 111 (octal 7), g2 = 101 (octal 5); memory 2, constraint length K = 3
+impulse response (input 1 0 0 0): 11 10 11   -> v1 = 1 1 1, v2 = 1 0 1
+state  input  output  next state
+  00     0      00      00
+  00     1      11      10
+  10     0      10      01
+  10     1      01      11
+  01     0      11      00
+  01     1      00      10
+  11     0      01      01
+  11     1      10      11
+encoding message 1 0 1 1 followed by two flushing zeros
+  t  input  state  output
+  1    1     00     11
+  2    0     10     10
+  3    1     01     00
+  4    1     10     01
+  5    0     11     01
+  6    0     01     11
+  final state 00  coded sequence: 11 10 00 01 01 11
+  4 message bits -> 12 coded bits: rate 0.3333 (tends to 1/2 for long messages)
+linearity: code(1011) + code(0110) = code(1101): True
+free distance (lightest path that leaves state 00 and returns to it): 5
+paths that leave state 00 once and return to it, by weight (paths up to 14 steps):
+  weight 5: 1 paths   (formula 2^(w-5) = 1)
+  weight 6: 2 paths   (formula 2^(w-5) = 2)
+  weight 7: 4 paths   (formula 2^(w-5) = 4)
+  weight 8: 8 paths   (formula 2^(w-5) = 8)
+  weight 9: 16 paths   (formula 2^(w-5) = 16)
+  weight 10: 32 paths   (formula 2^(w-5) = 32)
+the weight-5 path: input 1 0 0 gives output 11 10 11 (weights 2 + 1 + 2)
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Output pair $=$ small linear function of the current bit and the last $m$ bits; generators $7,5$ (octal).
+    \item State $=$ last $m$ bits; $2^m$ states; the encoder is a walk on the state diagram.
+    \item Terminate with $m$ zeros; terminated rate is $k/(2(k+m))$.
+    \item $d_{\mathrm{free}}=5$: the lightest detour from the all-zero path.
+    \item $T(D)=D^5/(1-2D)$: $2^{w-5}$ detours of weight $w$.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Encode the message $110$ (with two flushing zeros) using the $(7,5)$ code.
+
+\exercise[Warm-up] What is the impulse response of the $(7,5)$ code?
+
+\exercise[Calculation] Rate of the terminated code for $k=100$ message bits.
+
+\exercise[Calculation] From state $d=11$, with input $0$, give the output and the next state.
+
+\exercise[Calculation] Show that the code of $1100$ plus the code of $0011$ equals the code of $1111$ (use the lab method).
+
+\exercise[Calculation] List the inputs of the two weight-$6$ detours and verify one weight by hand.
+
+\exercise[Calculation] For $K=7$ how many states are there? How many does $m=10$ give?
+
+\exercise[Concept] Why is it enough to measure distances from the all-zero path?
+
+\exercise[Concept] Why does a zero-input edge $c\to a$ carry weight $2$ here, and why is a loop at $a$ not counted as a detour?
+
+\exercise[Lab] How many weight-$7$ detours does the lab find?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{25.1:} Output pairs for $1,1,0,0,0$: $11\ 01\ 01\ 11\ 00$ (five pairs: the message $110$ plus two flushing zeros). Computed by the state table: $a\xrightarrow{1/11}b\xrightarrow{1/01}d\xrightarrow{0/01}c\xrightarrow{0/11}a\xrightarrow{0/00}a$.
+
+\textbf{25.2:} $11\ 10\ 11$ ($v^{(1)}=111$, $v^{(2)}=101$).
+
+\textbf{25.3:} $100/(2\cdot102)=100/204=0.490$.
+
+\textbf{25.4:} Output $01$, next state $c=01$.
+
+\textbf{25.5:} Code of $1100$: $11\,01\,01\,11\,00\,00$. Code of $0011$: $00\,00\,11\,01\,01\,11$. Sum: $11\,01\,10\,10\,01\,11$. Code of $1111$: $11\,01\,10\,10\,01\,11$. Equal.
+
+\textbf{25.6:} Inputs $11$ and $101$. For $11$: path $a\xrightarrow{1/11}b\xrightarrow{1/01}d\xrightarrow{0/01}c\xrightarrow{0/11}a$: weights $2+1+1+2=6$. 
+
+\textbf{25.7:} $2^{6}=64$ states for $K=7$ ($m=6$); $2^{10}=1024$ for $m=10$.
+
+\textbf{25.8:} By linearity the difference of two code sequences is the code sequence of the difference of the messages, so the distance between two paths is the weight of one path, which starts like the all-zero path.
+
+\textbf{25.9:} The weight of an edge is the weight of its output label, here $11$, so $2$. A loop $0/00$ at $a$ has weight $0$ and does not leave the all-zero path.
+
+\textbf{25.10:} $4$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Convolutional codes were introduced by \citet{elias1955}. A thorough treatment with transfer functions and bounds is in \citet{lincostello2004}; see also \citet{proakis2007}. Chapter~26 redraws the state diagram as a trellis and Chapter~27 decodes it.

@@ -1,0 +1,242 @@
+\chapter{Reed--Solomon Codes}
+\label{ch:reed-solomon-codes}
+
+\begin{prerequisites}
+Chapter~\ref{ch:bch-codes} ($\mathrm{GF}(16)$, roots of $g(x)$, syndromes, locator polynomial) and Chapter~\ref{ch:minimum-distance-and-error-correction-capability} (Singleton bound, MDS codes, erasures).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Build a Reed--Solomon code over $\mathrm{GF}(16)$ and give its parameters.
+    \item Show that $\dmin=n-k+1$ (the code is MDS).
+    \item Decode two symbol errors: syndromes, locator, error values.
+    \item Explain why a symbol code handles bursts of bits well.
+    \item Estimate how often a decoder miscorrects when there are too many errors.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Treat Groups of Bits as Symbols}
+\label{sec:rs-motivation}
+
+\paragraph{The problem it solves.} A BCH code treats every bit separately, so a burst of $8$ bad bits counts as $8$ errors. If we group bits into $4$-bit \emph{symbols} and make the code work on symbols, the same burst touches only $2$ or $3$ symbols. Reed and Solomon \citep{reedsolomon1960} showed that, with symbols taken from a field, one gets the best possible distance for the given redundancy.
+
+\paragraph{Terms.} A \emph{symbol} is an element of $\mathrm{GF}(2^m)$, written as $m$ bits ($m=4$ here). An $(n,k)$ code over symbols has $n$ symbols in a block of which $k$ carry the message. The block is $nm$ bits long.
+
+\section{Definition and Parameters}
+\label{sec:rs-def}
+
+Let $q=16$, $n=q-1=15$ and choose the number of parity symbols $n-k=2t$. The code has generator polynomial
+\begin{equation}
+  g(x)=(x+\alpha)(x+\alpha^2)\cdots(x+\alpha^{2t}),
+  \label{eq:rs-g}
+\end{equation}
+whose coefficients are now symbols of $\mathrm{GF}(16)$ (not bits). A codeword is a polynomial $c(x)=c_0+c_1x+\cdots+c_{14}x^{14}$ with symbol coefficients that is a multiple of $g(x)$; equivalently, $c(\alpha^j)=0$ for $j=1,\dots,2t$. For $t=2$ the lab finds
+\[
+  g(x)=\alpha^{10}+\alpha^{3}x+\alpha^{6}x^2+\alpha^{13}x^3+x^4,
+\]
+so $(n,k)=(15,11)$: $15$ symbols $=60$ bits, carrying $44$ message bits.
+
+\paragraph{Systematic encoding.} Exactly as in \cref{eq:cy-sys}: compute the remainder of $x^{2t}m(x)$ modulo $g(x)$ (division in $\mathrm{GF}(16)$) and use it as the parity symbols. The lab encodes a random message of $11$ symbols, gets $4$ parity symbols, and checks $c(\alpha^i)=0$ for $i=1..4$.
+
+\section{Minimum Distance: Reed--Solomon Codes Are MDS}
+\label{sec:rs-mds}
+
+\paragraph{Claim.} $\dmin=n-k+1$.
+
+\paragraph{Proof.} Distance is counted in \emph{symbols}. By the Vandermonde argument of Chapter~\ref{ch:bch-codes} (it works over any field), $2t$ consecutive roots give $\dmin\ge2t+1=n-k+1$. The Singleton bound (Chapter~\ref{ch:minimum-distance-and-error-correction-capability}) gives $\dmin\le n-k+1$ for any code over any alphabet. Hence equality. In the lab, $g(x)$ itself is a codeword with all $5$ coefficients non-zero: weight $5=n-k+1$, so no smaller weight is possible and this weight is reached. $\square$
+
+\begin{keyresult}
+\textbf{Reed--Solomon code.} Length $n=2^m-1$ symbols, $n-k=2t$ parity symbols, $\dmin=2t+1$ (MDS), corrects any $t$ symbol errors, and any $2t$ erasures. A symbol error may flip $1$ to $m$ bits at no extra cost.
+\end{keyresult}
+
+\paragraph{Erasures.} By Chapter~\ref{ch:minimum-distance-and-error-correction-capability}, errors $\tau$ and erasures $e$ are all handled if $2\tau+e\le\dmin-1=2t$. For $(15,11)$: $4$ erasures, or $1$ error and $2$ erasures, or $2$ errors and none.
+
+\begin{sanitycheck}
+Compare with the best binary alternative. A binary code of length $15$ with $\dmin=5$ corrects $2$ bit errors with $n-k=8$ (BCH(15,7), Chapter~\ref{ch:bch-codes}). The RS code corrects $2$ \emph{symbol} errors, which can be up to $8$ bits, using $n-k=4$ symbols $=16$ bits of parity. The two are not the same thing; RS pays more parity bits for the guarantee on whole symbols.
+\end{sanitycheck}
+
+\section{Decoding Two Symbol Errors}
+\label{sec:rs-decode}
+
+\paragraph{New difficulty.} For bits the error value is always $1$, so knowing the position is enough. For symbols we need the position \emph{and} the value: $S_j=r(\alpha^j)=e(\alpha^j)=\sum_kY_kX_k^j$, where $X_k=\alpha^{i_k}$ is the locator of the $k$-th error and $Y_k\in\mathrm{GF}(16)\setminus\{0\}$ its value.
+
+\paragraph{Step 1: locator polynomial.} Let $\Lambda(x)=(1+X_1x)(1+X_2x)=1+\Lambda_1x+\Lambda_2x^2$. Each $X_k^{-1}$ is a root: $1+\Lambda_1X_k^{-1}+\Lambda_2X_k^{-2}=0$. Multiply by $Y_kX_k^{j+2}$ and sum over $k$:
+\[
+  S_{j+2}+\Lambda_1S_{j+1}+\Lambda_2S_j=0,\qquad j=1,2.
+\]
+This is two linear equations in $\Lambda_1,\Lambda_2$:
+\[
+  \begin{pmatrix}S_2&S_1\\S_3&S_2\end{pmatrix}\begin{pmatrix}\Lambda_1\\\Lambda_2\end{pmatrix}=\begin{pmatrix}S_3\\S_4\end{pmatrix}.
+\]
+With determinant $D=S_2^2+S_1S_3$ (the sign is irrelevant in characteristic $2$), Cramer's rule gives
+\[
+  \Lambda_1=\frac{S_2S_3+S_1S_4}{D},\qquad\Lambda_2=\frac{S_2S_4+S_3^2}{D}.
+\]
+(If $D=0$ there are fewer than two errors, and one solves with a single unknown. For larger $t$ one uses the Berlekamp--Massey algorithm \citep{massey1969}, which the lab program implements, and the results agree with the formulas here.)
+
+\paragraph{Step 2: positions.} Chien search: position $i$ is in error iff $\Lambda(\alpha^{-i})=0$.
+
+\paragraph{Step 3: values.} With $X_1,X_2$ known solve $Y_1X_1+Y_2X_2=S_1$ and $Y_1X_1^2+Y_2X_2^2=S_2$. Multiply the first by $X_2$ and add the second:
+\[
+  Y_1X_1(X_1+X_2)=S_2+S_1X_2,\qquad Y_1=\frac{S_2+S_1X_2}{X_1(X_1+X_2)},\qquad Y_2=\frac{S_1+Y_1X_1}{X_2}.
+\]
+(For larger $t$ the Forney formula $Y_k=\Omega(X_k^{-1})/\Lambda'(X_k^{-1})$ is used, quoted without proof; the lab uses it and obtains the same values.)
+
+\begin{workedexample}[Two symbol errors]
+The lab adds the value $\alpha^5=0110$ to symbol $2$ and the value $1001=\alpha^{14}$ to symbol $9$ of a codeword. The syndromes are $S_1=\alpha^{11}$, $S_2=\alpha^{11}$, $S_3=0$, $S_4=\alpha^{7}$. Then
+\begin{itemize}
+    \item $D=S_2^2+S_1S_3=\alpha^{22}+0=\alpha^{7}$;
+    \item $\Lambda_1=(S_2S_3+S_1S_4)/D=\alpha^{18}/\alpha^7=\alpha^{11}$;
+    \item $\Lambda_2=(S_2S_4+S_3^2)/D=\alpha^{18}/\alpha^{7}=\alpha^{11}$.
+\end{itemize}
+So $\Lambda(x)=1+\alpha^{11}x+\alpha^{11}x^2$. Chien search: at $x=\alpha^{-2}=\alpha^{13}$, $\Lambda=1+\alpha^{24}+\alpha^{37}=1+\alpha^9+\alpha^7=0001\oplus1010\oplus1011=0$; at $x=\alpha^{-9}=\alpha^{6}$, $\Lambda=1+\alpha^{17}+\alpha^{23}=1+\alpha^2+\alpha^8=0001\oplus0100\oplus0101=0$. Positions $2$ and $9$. Values: $X_1=\alpha^2$, $X_2=\alpha^9$, $X_1+X_2=0100\oplus1010=1110=\alpha^{11}$; $S_2+S_1X_2=\alpha^{11}+\alpha^{20}=\alpha^{11}+\alpha^5=1110\oplus0110=1000=\alpha^3$; $Y_1=\alpha^3/(\alpha^2\alpha^{11})=\alpha^{3-13}=\alpha^{5}$. Then $S_1+Y_1X_1=\alpha^{11}+\alpha^7=1110\oplus1011=0101=\alpha^8$, so $Y_2=\alpha^8/\alpha^9=\alpha^{14}$. These are the injected values; the lab's Berlekamp--Massey/Forney decoder reports $(2,\alpha^5)$ and $(9,\alpha^{14})$.
+\end{workedexample}
+
+\begin{sanitycheck}
+Check the locator against its definition: $X_1+X_2=\alpha^{11}=\Lambda_1$ and $X_1X_2=\alpha^{11}=\Lambda_2$. \emph{Both agree.} Also with a single error $Y$ at position $i$, $S_1=YX$ and $S_2=YX^2$, so $X=S_2/S_1$ and $Y=S_1^2/S_2$ (Exercise~23.4).
+\end{sanitycheck}
+
+\section{Bursts of Bits}
+\label{sec:rs-burst}
+
+Group the $60$ bits of a $(15,11)$ block into $15$ symbols of $4$ bits. A burst of $b$ consecutive bit errors touches at most $\lceil(b-1)/4\rceil+1$ symbols, since a burst starting in the last bit of a symbol spills into the next ones. So every burst of up to $5$ bits touches at most $2$ symbols and is corrected; a burst of $8$ bits aligned with two symbols is corrected as well. The lab confirms: $8$ consecutive bit errors over symbols $6$ and $7$, and a $2$-bit burst straddling the boundary of symbols $4$ and $5$, are both corrected. A burst of $9$ bits can touch $3$ symbols, beyond $t=2$. Chapter~24 looks at bursts for their own sake.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.62cm,y=0.62cm,every node/.style={font=\scriptsize}]
+\foreach \i in {0,...,14}{\draw[thick,fill=blue!8] (\i,0) rectangle (\i+1,1);}
+\foreach \i in {0,...,3}{\draw[thick,fill=green!20] (\i,0) rectangle (\i+1,1);}
+\foreach \i in {6,7}{\draw[thick,fill=red!25] (\i,0) rectangle (\i+1,1);}
+\node at (2,-0.55) {parity $c_0\ldots c_3$};
+\node at (9.5,-0.55) {message $c_4\ldots c_{14}$};
+\draw[decorate,decoration={brace,amplitude=4pt},thick] (6,1.2) -- (8,1.2) node[midway,above=4pt] {$8$-bit burst: $2$ symbols};
+\foreach \i in {0,...,14}{\node at (\i+0.5,0.5) {\i};}
+\end{tikzpicture}
+\caption{A $(15,11)$ Reed--Solomon block as $15$ symbols of $4$ bits. Parity symbols are green, damaged symbols red. A burst that wrecks all $8$ bits of two neighbouring symbols counts as only $2$ symbol errors, $t=2$.}
+\label{fig:rs-block}
+\end{figure}
+
+\section{More Than \texorpdfstring{$t$}{t} Errors}
+\label{sec:rs-beyond}
+
+The lab injects $0$ to $5$ random symbol errors in $400$ random trials each:
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+symbol errors & decoded right & detected failure & wrong codeword\\\midrule
+$0$ & $400$ & $0$ & $0$\\
+$1$ & $400$ & $0$ & $0$\\
+$2$ & $400$ & $0$ & $0$\\
+$3$ & $0$ & $271$ & $129$\\
+$4$ & $0$ & $251$ & $149$\\
+$5$ & $0$ & $242$ & $158$\\\bottomrule
+\end{tabular}
+\end{center}
+Up to $t=2$ errors every trial succeeds, as the theory says. Beyond that the decoder either fails (detects) or returns a wrong codeword. The miscorrection share, $0.32$ to $0.40$, can be estimated: a received word is miscorrected when it lies within distance $2$ of \emph{some} codeword. The number of words within distance $2$ of a given codeword is $1+15\cdot15+\binom{15}{2}\cdot15^2=1+225+23625=23851$, and a random word is one of $16^{15}$; there are $16^{11}$ codewords, so the chance that a random word lies in some sphere is $23851\cdot16^{11}/16^{15}=23851/16^4=0.364$. This matches the lab fractions ($129/400=0.32$, $149/400=0.37$, $158/400=0.40$), which settle near it as errors become more random.
+
+\begin{commonmistake}
+\textbf{Thinking one flipped bit costs a whole symbol of redundancy.} A symbol error consumes one unit of the budget $t$ whether it is $1$ bit or $4$ bits wrong, so RS codes are efficient against bursts but wasteful against isolated bit errors spread over many symbols.
+\end{commonmistake}
+
+\begin{intuition}
+A degree-$(k-1)$ polynomial is fixed by $k$ points. A codeword is a polynomial's values at $15$ points; any $11$ of them fix the rest, so up to $4$ may be lost or wrong while the other $11$ still pin it down: the Singleton limit.
+\end{intuition}
+
+\begin{chemlens}
+RS coding resembles an assay design where each analyte is measured in a batch of replicate wells: losing or contaminating a whole well (a symbol) is tolerated up to a limit, however many readings in the well are bad. Where the analogy fails: with a field one can \emph{reconstruct} lost wells exactly from the others, not just average them.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Reed--Solomon codes over $\mathrm{GF}(256)$ with $n=255$, for instance the $(255,223)$ code with $32$ parity symbols, $t=16$ and rate $223/255=0.875$, have been used in space telemetry and many storage and broadcast systems. They remain in service, often as the outer code of a concatenation (Chapter~36). Details of particular standards are not given here.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:rs-lab}
+
+\lstinputlisting[caption={Reed--Solomon $(15,11)$ over GF(16): encoder, syndromes, Berlekamp--Massey, Chien search, Forney, and trials with too many errors.},label={lst:rs-lab}]{code/ch23_reed_solomon.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+RS(15,11) over GF(16): n = 15 symbols of 4 bit, k = 11, n - k = 4 parity symbols, t = 2
+g(x) = (x + a)(x + a^2)(x + a^3)(x + a^4), coefficients g_0 .. g_4 (a = alpha):
+   a^10, a^3, a^6, a^13, a^0
+  all five coefficients non-zero, so g has weight 5 = n - k + 1: d_min = 5 (MDS)
+message symbols m_0..m_10: [9, 2, 0, 9, 13, 12, 11, 4, 6, 8, 14]
+parity symbols c_0..c_3  : [3, 3, 4, 3]
+codeword roots check g-roots: c(a^i) = 0 for i = 1..4: True
+two symbol errors: position 2 value a^5 = 0110 , position 9 value 1001
+syndromes S_1..S_4 = a^11, a^11, 0, a^7
+decoder: corrected ; (position, error value) = [(2, 'a^5'), (9, 'a^14')]
+recovered codeword equals sent codeword: True
+random trials, 400 per row (seed 23): symbol errors injected vs outcome
+  errors  right  detected-failure  wrong-codeword
+   0       400         0               0
+   1       400         0               0
+   2       400         0               0
+   3         0       271             129
+   4         0       251             149
+   5         0       242             158
+8 consecutive bit errors spread over symbols 6 and 7: corrected , correct: True
+a 2-bit burst straddling the boundary of symbols 4 and 5: corrected , correct: True
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item RS code: $n=2^m-1$ symbols, $g(x)=\prod_{i=1}^{2t}(x+\alpha^i)$, $\dmin=n-k+1$ (MDS).
+    \item Corrects $t$ symbol errors, or $2t$ erasures, or $2\tau+e\le2t$.
+    \item Decoding: syndromes, locator polynomial (linear equations), Chien search, error values.
+    \item A burst of bits touches few symbols, so RS handles bursts well.
+    \item Beyond $t$ symbol errors: failure or miscorrection; the miscorrection chance is about the fraction $0.364$ of space covered by the spheres (lab: $0.32$ to $0.40$).
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] For the code $(255,223)$ over $\mathrm{GF}(256)$ give $t$, the symbol size in bits and the rate.
+
+\exercise[Warm-up] What is $\dmin$ of the $(15,11)$ Reed--Solomon code? How many bits are in a block and how many carry the message?
+
+\exercise[Calculation] How many erasures plus errors can the $(15,11)$ code correct if there is $1$ error?
+
+\exercise[Calculation] A single symbol error gives $S_1=\alpha^3$ and $S_2=\alpha^7$. Find position and value.
+
+\exercise[Calculation] Check that $\Lambda(x)=1+\alpha^{11}x+\alpha^{11}x^2$ has roots $\alpha^{13}$ and $\alpha^6$.
+
+\exercise[Calculation] Compute the fraction of $16^4$ syndromes that lie within distance $2$ of a codeword for the $(15,11)$ code.
+
+\exercise[Concept] Why does $\dmin=n-k+1$ for Reed--Solomon codes?
+
+\exercise[Concept] A burst of $9$ bits strikes a $(15,11)$ block. Can it be uncorrectable? Give the worst alignment.
+
+\exercise[Concept] Why is the RS code over $\mathrm{GF}(16)$ limited to $n\le15$?
+
+\exercise[Lab] In the lab, how many of the $400$ trials with $3$ symbol errors were decoded to a wrong codeword?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{23.1:} $2t=32$, $t=16$; symbols have $8$ bits; rate $223/255=0.8745$.
+
+\textbf{23.2:} $\dmin=5$; $60$ bits per block, of which $44$ carry the message.
+
+\textbf{23.3:} $2\tau+e\le4$ with $\tau=1$ gives $e\le2$: one error and two erasures.
+
+\textbf{23.4:} $X=S_2/S_1=\alpha^4$: position $4$. $Y=S_1/X=\alpha^{3-4}=\alpha^{14}$. (Check: $S_1^2/S_2=\alpha^6/\alpha^7=\alpha^{14}$.)
+
+\textbf{23.5:} At $\alpha^{13}$: $1+\alpha^{11+13}+\alpha^{11+26}=1+\alpha^{24}+\alpha^{37}=1+\alpha^9+\alpha^7=0$. At $\alpha^6$: $1+\alpha^{17}+\alpha^{11+12}=1+\alpha^2+\alpha^{23}=1+\alpha^2+\alpha^8=0$.
+
+\textbf{23.6:} $23851/65536=0.364$.
+
+\textbf{23.7:} The distance $d=n-k+1$ follows from two inequalities: the Vandermonde argument gives $d\ge n-k+1$ because $g$ has $n-k$ consecutive roots; Singleton gives $d\le n-k+1$.
+
+\textbf{23.8:} Two symbols hold only $8$ bits, so $9$ consecutive bit errors always touch at least $3$ symbols (for example $1+4+4$ or $4+4+1$ bits). That is more than $t=2$, so the guarantee fails for every alignment: the decoder may fail or miscorrect.
+
+\textbf{23.9:} The code needs $n$ distinct non-zero locators $\alpha^i$; $\mathrm{GF}(16)$ has only $15$ non-zero elements.
+
+\textbf{23.10:} $129$ of $400$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+The original paper is \citet{reedsolomon1960}. For decoding with Berlekamp--Massey and Forney, and for erasure decoding, see \citet{lincostello2004} and \citet{massey1969}. Chapter~24 gives bursts their own treatment, and Chapter~36 shows RS codes inside concatenated schemes.
