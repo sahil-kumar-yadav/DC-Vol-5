@@ -1,0 +1,261 @@
+\chapter{Coding Gain and Error Floors}
+\label{ch:coding-gain-and-error-floors}
+
+\begin{prerequisites}
+Chapter~\ref{ch:channel-capacity} (capacity and $E_b/N_0$), Chapter~\ref{ch:convolutional-codes} (free distance, transfer function), and Chapter~\ref{ch:linear-block-codes} (minimum distance).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Define coding gain and find it from two error-rate curves.
+    \item Derive the asymptotic coding gains $10\log_{10}(Rd_{\min})$ (soft) and $10\log_{10}(R(t+1))$ (hard).
+    \item Compute a union bound for a convolutional code from its bit-error weights and compare it with simulation.
+    \item Explain why the real gain at a given error rate is below the asymptotic gain.
+    \item Describe a waterfall region and an error floor, and what causes the floor.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: One Number for a Code}
+\label{sec:cg-motivation}
+
+\paragraph{The problem it solves.} The chapters so far gave many codes with many curves. We need a common yardstick. Since power is expensive, the natural one is: \emph{how much less energy per message bit does the code need to reach the same error rate?}
+
+\paragraph{Terms.} The \emph{coding gain} at a target bit error rate (BER) is the difference, in dB, between the $E_b/N_0$ that uncoded BPSK needs and the $E_b/N_0$ the coded system needs. Here $E_b$ is the energy per \emph{message} bit, so the loss of rate is already charged. The uncoded reference is $P_b=Q(\sqrt{2E_b/N_0})$ (Chapter~\ref{ch:channel-models}); it needs $6.79$ dB for $10^{-3}$, $8.40$ dB for $10^{-4}$ and $9.59$ dB for $10^{-5}$ (lab).
+
+\section{Asymptotic Coding Gain}
+\label{sec:cg-asymptotic}
+
+\paragraph{Derivation, soft decision.} Compare two codewords at Hamming distance $d$ with BPSK. Their Euclidean distance apart is $2\sqrt{E_c}\sqrt d$, where $E_c=RE_b$ is the energy per coded bit. A decoder choosing the nearer one errs with probability $Q(\sqrt{2dRE_b/N_0})$. Using $Q(x)\approx e^{-x^{2}/2}$ for the exponent, this is about $e^{-dR\,E_b/N_0}$, while uncoded transmission has $e^{-E_b/N_0}$. At high SNR the coded system with the same exponent needs $E_b/N_0$ smaller by the factor $dR$:
+\begin{equation}
+  G_{\text{soft}}=10\log_{10}(R\,d_{\min})\ \text{dB}.
+  \label{eq:cg-soft}
+\end{equation}
+
+\paragraph{Derivation, hard decision.} First each bit is decided: $p=Q(\sqrt{2RE_b/N_0})\approx e^{-RE_b/N_0}$. A block error needs $t+1$ wrong bits among the code's bits, where $t=\lfloor(d_{\min}-1)/2\rfloor$, so its probability is about $p^{t+1}\approx e^{-(t+1)R\,E_b/N_0}$. Hence
+\begin{equation}
+  G_{\text{hard}}=10\log_{10}\bigl(R(t+1)\bigr)\ \text{dB}.
+  \label{eq:cg-hard}
+\end{equation}
+Both are \emph{asymptotic}: they describe the limit of high SNR, where only the nearest codewords matter, and ignore the multiplicity of those codewords.
+
+\begin{center}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+code & $n$ & $k$ & $d_{\min}$ & $R$ & $t$ & soft (dB) & hard (dB)\\\midrule
+Hamming $(7,4)$ & $7$ & $4$ & $3$ & $0.571$ & $1$ & $2.34$ & $0.58$\\
+extended Hamming $(8,4)$ & $8$ & $4$ & $4$ & $0.500$ & $1$ & $3.01$ & $0.00$\\
+$K_5$ LDPC $(10,6)$ & $10$ & $6$ & $3$ & $0.600$ & $1$ & $2.55$ & $0.79$\\
+Golay $(23,12)$ & $23$ & $12$ & $7$ & $0.522$ & $3$ & $5.63$ & $3.20$\\
+$(7,5)$ convolutional & -- & -- & $5$ & $0.500$ & -- & $3.98$ & --\\\bottomrule
+\end{tabular}
+\end{center}
+Example: Hamming $(7,4)$: $Rd=\tfrac47\cdot3=1.714$, $10\log_{10}1.714=2.34$ dB soft; hard: $R(t+1)=\tfrac47\cdot2=1.143$, $0.58$ dB. Soft decisions are worth about $1.8$ dB here, and more for longer codes. For the extended Hamming code the hard-decision gain is $0$: the extra distance does not raise $t$.
+
+\begin{sanitycheck}
+The soft gain can never be below the hard gain, since $d_{\min}\ge2t+1>t+1$ gives $Rd\ge R(t+1)$: in the table every soft entry is larger than its hard entry \emph{(agrees)}. The asymptotic gain of a code with $R\,d_{\min}<1$ would be negative, which is true: a code of rate $\tfrac12$ with $d=2$ is no better than uncoded at high SNR.
+\end{sanitycheck}
+
+\section{A Union Bound for the \texorpdfstring{$(7,5)$}{(7,5)} Code}
+\label{sec:cg-union}
+
+For convolutional codes the pairwise argument must be summed over all detours from the correct path (Chapter~\ref{ch:convolutional-codes}). A detour of output weight $d$ is mistaken for the correct path with probability $Q(\sqrt{2dRE_b/N_0})$, and if the detour has input weight $w$ it causes $w$ bit errors. So
+\begin{equation}
+  P_b\ \le\ \sum_{d\ge d_{\mathrm{free}}}b_d\,Q\!\Bigl(\sqrt{2dR\,\tfrac{E_b}{N_0}}\Bigr),\qquad b_d=\sum_{\text{detours of weight }d}w .
+  \label{eq:cg-union}
+\end{equation}
+For the $(7,5)$ code there are $2^{m}$ detours of output weight $d=5+m$ (Chapter~\ref{ch:convolutional-codes}) and their input weights add up to $(m+1)2^{m}$ (the lab checks this by listing them), so
+\[
+  b_d=(m+1)2^{m}=(d-4)\,2^{d-5}:\qquad b_5=1,\ b_6=4,\ b_7=12,\ b_8=32,\dots
+\]
+The lab confirms these by listing all detours up to $16$ stages: $(1,1),(2,4),(4,12),(8,32)$ for $d=5,6,7,8$ as (number, total input weight).
+
+\paragraph{Numbers.} $R=\tfrac12$. The lab sums the terms up to $d=59$:
+\begin{center}
+\footnotesize
+\begin{tabular}{cccccc}
+\toprule
+$E_b/N_0$ & uncoded & union bound & first term ($d=5$) & first term / bound & simulation\\\midrule
+$2$ dB & $3.75\cdot10^{-2}$ & $1.47\cdot10^{-1}$ & $2.44\cdot10^{-3}$ & $0.017$ & $1.53\cdot10^{-2}$\\
+$3$ dB & $2.29\cdot10^{-2}$ & $8.66\cdot10^{-3}$ & $7.93\cdot10^{-4}$ & $0.092$ & $3.50\cdot10^{-3}$\\
+$4$ dB & $1.25\cdot10^{-2}$ & $9.04\cdot10^{-4}$ & $1.97\cdot10^{-4}$ & $0.218$ & $4.55\cdot10^{-4}$\\
+$5$ dB & $5.95\cdot10^{-3}$ & $9.17\cdot10^{-5}$ & $3.50\cdot10^{-5}$ & $0.382$ & $5.0\cdot10^{-5}$ ($10$ errors)\\
+$6$ dB & $2.39\cdot10^{-3}$ & $7.28\cdot10^{-6}$ & $4.07\cdot10^{-6}$ & $0.559$ & --\\
+$7$ dB & $7.73\cdot10^{-4}$ & $3.85\cdot10^{-7}$ & $2.78\cdot10^{-7}$ & $0.722$ & --\\\bottomrule
+\end{tabular}
+\end{center}
+The simulation (soft Viterbi, $200\,000$ bits per point, seed $39$) is below the bound by a factor of about $2$ from $3$ dB up ($2.5$, $2.0$, $1.8$ at $3,4,5$ dB); at $2$ dB the bound ($0.147$) is useless, about ten times the simulated $0.015$. Union bounds are good at high SNR and poor at low SNR, where they count overlapping error events many times.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=0.85\textwidth,height=6.5cm,xlabel={$E_b/N_0$ (dB)},ylabel={bit error rate},xmin=2,xmax=7,ymin=1e-7,ymax=0.3,grid=both,grid style={gray!25},legend style={font=\scriptsize,at={(0.03,0.03)},anchor=south west}]
+\addplot[thick,black,mark=o] coordinates {(2,3.751e-2) (3,2.288e-2) (4,1.250e-2) (5,5.954e-3) (6,2.388e-3) (7,7.727e-4)};
+\addplot[thick,blue!70!black,mark=*] coordinates {(2,1.474e-1) (3,8.657e-3) (4,9.039e-4) (5,9.171e-5) (6,7.283e-6) (7,3.850e-7)};
+\addplot[thick,dashed,blue!70!black] coordinates {(2,2.439e-3) (3,7.928e-4) (4,1.971e-4) (5,3.499e-5) (6,4.069e-6) (7,2.780e-7)};
+\addplot[only marks,red!70!black,mark=square*] coordinates {(2,1.528e-2) (3,3.500e-3) (4,4.550e-4) (5,5.0e-5)};
+\legend{uncoded BPSK,union bound,first term only,simulation}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{The $(7,5)$ code: simulated BER (squares), union bound and its $d=5$ term, against uncoded BPSK. The curves become parallel at high SNR as the first term takes over.}
+\label{fig:cg-union}
+\end{figure}
+
+\paragraph{Gain at a given BER.} At $P_b=10^{-4}$ the bound needs $8.40-3.43=4.97$ dB: a gain of $3.43$ dB, less than the asymptotic $3.98$ dB of~\eqref{eq:cg-soft}. At $10^{-4}$ the $d=5$ term is still only about a third of the total ($0.38$ at $5$ dB), so the higher-weight detours still cost. The gain approaches $3.98$ dB only as the target BER goes towards zero, so a quoted ``coding gain'' must always come with its target BER.
+
+\section{Waterfall and Error Floor}
+\label{sec:cg-floor}
+
+Iterative codes (turbo, LDPC, polar with list decoding) have a typical shape: past a threshold, the error rate falls steeply (the \emph{waterfall}); at lower error rates the curve may bend and fall much more slowly (the \emph{error floor}).
+
+\paragraph{Cause.} The decoder's behaviour at high SNR is governed by the nearest competitors. If the code has few codewords of weight $d_{\min}$, say $N_d$ of them with input weight $w$, the error rate in the floor region is about
+\begin{equation}
+  P_b\approx\frac{N_dw}{k}\,Q\!\Bigl(\sqrt{2d_{\min}R\,\tfrac{E_b}{N_0}}\Bigr),
+  \label{eq:cg-floor}
+\end{equation}
+the first term of the union bound. Its slope on a plot against $E_b/N_0$ is set by $d_{\min}R$ (in the figure, the dashed line). A code with a small $d_{\min}$ therefore bends towards a shallow slope even if its waterfall is excellent. Iterative decoders can have floors even \emph{worse} than the ML estimate because of structures in the graph that trap the message passing (quoted without proof; these are called trapping sets or stopping sets). Two design levers: increase $d_{\min}$ or reduce the multiplicity $N_d$, for example by a longer or better interleaver (Chapter~\ref{ch:turbo-codes}) or by avoiding short cycles (Chapter~\ref{ch:ldpc-codes}); and add an outer code to remove the rare residual errors (Chapter~\ref{ch:concatenated-codes}).
+
+\paragraph{A hint in our own data.} In the $n=96$ LDPC experiment of Chapter~\ref{ch:belief-propagation-and-message-passing} the number of frame errors was $4$ at $3$ dB and $3$ at $4$ dB out of $300$ frames. The counts are far too small to claim a floor, but the curve is certainly not falling steeply there.
+
+\section{The Codes of This Volume Side by Side}
+\label{sec:cg-compare}
+
+The lab collects BER points from earlier chapters and interpolates (linearly in $\log_{10}\text{BER}$) to $P_b=3\cdot10^{-3}$, where uncoded BPSK needs $5.77$ dB. For each rate the \emph{capacity limit} of BPSK on the AWGN channel is computed by numerical integration: $0.19$ dB at $R=\tfrac12$, $-0.50$ dB at $R=\tfrac13$, and $-1.59$ dB ($=10\log_{10}\ln2$) as $R\to0$.
+\begin{center}
+\small
+\begin{tabular}{lcccc}
+\toprule
+code & needs (dB) & gain (dB) & limit (dB) & gap (dB)\\\midrule
+$(7,5)$ conv., soft Viterbi, $R=\tfrac12$ & $3.08$ & $2.69$ & $0.19$ & $2.89$\\
+turbo, $N=400$, $8$ it., $R=\tfrac13$ & $0.88$ & $4.89$ & $-0.50$ & $1.38$\\
+polar $N=64$, SC, $R=\tfrac12$ & $3.48$ & $2.29$ & $0.19$ & $3.29$\\
+LDPC $n=96$ $(3,6)$, BP, $R=0.5208$ & $2.76$ & $3.01$ & $0.28$ & $2.47$\\\bottomrule
+\end{tabular}
+\end{center}
+This is \emph{not} a fair contest: the block lengths differ ($400$, $64$, $96$ bits and a convolutional stream), the points come from short simulations, and one interpolates between widely spaced values. It does show the ordering one expects: the longest iterative code is closest to the limit ($1.4$ dB), and short block codes with simple decoders are $2.5$ to $3.3$ dB away. The gap to capacity at long block lengths is far smaller for the best modern codes (quoted).
+
+\begin{keyresult}
+\textbf{Coding gain.} Gain $=$ (uncoded $E_b/N_0$) $-$ (coded $E_b/N_0$) at a stated BER, with $E_b$ per message bit. Asymptotically $10\log_{10}(Rd_{\min})$ dB (soft) or $10\log_{10}(R(t+1))$ dB (hard); for the $(7,5)$ code the union bound gives $3.43$ dB at $10^{-4}$ against $3.98$ dB asymptotically. A floor appears where the minimum-distance term of~\eqref{eq:cg-floor} takes over.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Quoting the asymptotic gain as if it applied at any BER.} It is a limit for vanishing error rate. At $10^{-4}$ the $(7,5)$ code delivers $3.43$ dB, not $3.98$ dB; at $10^{-2}$ it delivers much less. Always state the target BER and whether $E_b$ is per message bit.
+\end{commonmistake}
+
+\begin{intuition}
+Think of the error rate as a race between the nearest competitor codewords. Far from the threshold many competitors contribute; deep in the high-SNR region only the closest few matter, and then the question is simply how close they are and how many of them there are.
+\end{intuition}
+
+\begin{chemlens}
+Like the detection limit of an assay: the sensitivity in the working range depends on the whole noise spectrum, but at the lowest concentrations a single stubborn background line sets the floor. Where the analogy fails: the floor of a code can be lowered by changing the code (more distance, fewer neighbours), not just the instrument.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} Data links with HARQ (Chapter~\ref{ch:hybrid-automatic-repeat-request}) can run at a fairly high first-transmission block error rate because retransmissions repair the failures, so the waterfall region matters most there; storage and optical systems with very low error-rate targets must worry about floors. Targets specific to a standard are not listed here.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:cg-lab}
+
+\lstinputlisting[caption={Asymptotic gains, the union bound of the $(7,5)$ code checked by brute force and by simulation, the capacity limit, and a comparison of codes.},label={lst:cg-lab}]{code/ch39_coding_gain.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+asymptotic coding gain over uncoded BPSK:  soft decision 10 log10(R d_min),  hard decision 10 log10(R (t+1))
+ code                  n   k   d_min   R      t    soft (dB)   hard (dB)
+ Hamming (7,4)           7   4     3   0.571   1      2.34        0.58
+ extended Hamming (8,4)   8   4     4   0.500   1      3.01        0.00
+ K5 LDPC (10,6)         10   6     3   0.600   1      2.55        0.79
+ Golay (23,12)          23  12     7   0.522   3      5.63        3.20
+ (7,5) convolutional    -   -    5    0.500   -       3.98        -     (d_free = 5)
+uncoded BPSK needs Eb/N0 = 6.79 dB for BER 1e-3, 8.40 dB for 1e-4, 9.59 dB for 1e-5
+(7,5) code: bit-error weights b_d = (d-4) 2^(d-5) for d = 5, 6, 7, 8: [1, 4, 12, 32]
+union bound  P_b <= sum_d b_d Q(sqrt(2 d R Eb/N0)),  R = 1/2
+ Eb/N0     uncoded      union bound     first term only   first term / bound
+  2.0 dB   3.751e-02    1.474e-01      2.439e-03        0.017
+  3.0 dB   2.288e-02    8.657e-03      7.928e-04        0.092
+  4.0 dB   1.250e-02    9.039e-04      1.971e-04        0.218
+  5.0 dB   5.954e-03    9.171e-05      3.499e-05        0.382
+  6.0 dB   2.388e-03    7.283e-06      4.069e-06        0.559
+  7.0 dB   7.727e-04    3.850e-07      2.780e-07        0.722
+gain of the union bound over uncoded BPSK at BER 1e-4: 3.43 dB (asymptotic gain 3.98 dB)
+brute-force check (detours up to 16 stages): output weight d -> (number of detours, total input weight)
+   {5: (1, 1), 6: (2, 4), 7: (4, 12), 8: (8, 32)}  formula: 2^(d-5) detours, total input weight (d-4) 2^(d-5)
+simulation: 1000 blocks of 200 bits (200000 bits) per point, soft Viterbi, seed 39
+ Eb/N0   simulated BER   union bound   bound / simulation
+  2.0 dB    1.528e-02    1.474e-01      9.65   (3056 bit errors)
+  3.0 dB    3.500e-03    8.657e-03      2.47   (700 bit errors)
+  4.0 dB    4.550e-04    9.039e-04      1.99   (91 bit errors)
+  5.0 dB    5.000e-05    9.171e-05      1.83   (10 bit errors)
+capacity limit of the BPSK-input AWGN channel (smallest Eb/N0 with C = R):
+  R = 0.5000 : 0.19 dB
+  R = 0.3333 : -0.50 dB
+  R -> 0   : -1.59 dB  (= 10 log10 ln 2)
+comparison at BER 3e-03 (log-linear interpolation between the simulated points; block lengths differ!)
+  uncoded BPSK needs 5.77 dB
+  code                                    Eb/N0 needed   gain over uncoded   limit for its rate   gap to limit
+  (7,5) conv., soft Viterbi, rate 1/2        3.08 dB        2.69 dB            0.19 dB          2.89 dB
+  turbo, N=400, 8 iterations, rate 1/3       0.88 dB        4.89 dB           -0.50 dB          1.38 dB
+  polar N=64, K=32, SC, rate 1/2             3.48 dB        2.29 dB            0.19 dB          3.29 dB
+  LDPC n=96 (3,6), BP, rate 0.5208           2.76 dB        3.01 dB            0.28 dB          2.47 dB
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Coding gain: dB saved in $E_b/N_0$ (per message bit) at a stated BER.
+    \item Asymptotic: $10\log_{10}(Rd_{\min})$ soft, $10\log_{10}(R(t+1))$ hard.
+    \item Union bound $\sum_d b_dQ(\sqrt{2dRE_b/N_0})$; good at high SNR, loose at low SNR.
+    \item The real gain at a given BER is below the asymptotic gain; a floor is the minimum-distance term taking over.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Soft-decision asymptotic gain of Hamming $(7,4)$.
+
+\exercise[Calculation] Hard-decision asymptotic gain of the extended Hamming $(8,4)$ code, and why it is $0$.
+
+\exercise[Calculation] Soft asymptotic gain of the Golay code $(23,12)$, $d_{\min}=7$.
+
+\exercise[Calculation] The bit-error weight $b_9$ of the $(7,5)$ code.
+
+\exercise[Calculation] $E_b/N_0$ at which the union bound reaches $10^{-4}$, given that uncoded BPSK needs $8.40$ dB and the gain is $3.43$ dB.
+
+\exercise[Calculation] How far from its capacity limit is the turbo code at BER $3\cdot10^{-3}$ in the table?
+
+\exercise[Concept] Why is the real gain at $10^{-4}$ smaller than the asymptotic gain?
+
+\exercise[Concept] What causes an error floor, and which two changes lower it?
+
+\exercise[Concept] Why is the comparison table of Section~\ref{sec:cg-compare} not a fair contest?
+
+\exercise[Lab] What is the ratio of the union bound to the simulated BER at $4$ dB?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{39.1:} $Rd=\tfrac47\cdot3=1.714$; $10\log_{10}1.714=2.34$ dB.
+
+\textbf{39.2:} $R(t+1)=\tfrac12\cdot2=1$, $10\log_{10}1=0$: $t=1$ for $d=4$ ($t=\lfloor3/2\rfloor$), so the extra distance does not increase the number of correctable errors.
+
+\textbf{39.3:} $Rd=\tfrac{12}{23}\cdot7=3.652$; $5.63$ dB.
+
+\textbf{39.4:} $(9-4)2^{4}=80$.
+
+\textbf{39.5:} $8.40-3.43=4.97$ dB.
+
+\textbf{39.6:} $0.88-(-0.50)=1.38$ dB.
+
+\textbf{39.7:} At $10^{-4}$ the higher-weight detours ($d=6,7,\dots$) still contribute; the $d=5$ term is only about $38\%$ of the bound at $5$ dB. Only as the BER tends to $0$ does the $d=5$ term dominate.
+
+\textbf{39.8:} Cause: codewords (or decoder traps) at small distance, few in number but dominant at high SNR. Lowering: larger $d_{\min}$ or fewer low-weight neighbours (better interleaver or graph), or an outer code that removes the residual errors.
+
+\textbf{39.9:} Block lengths and rates differ; the points come from short simulations at different SNR values and are interpolated; the decoders also differ in complexity.
+
+\textbf{39.10:} $9.04\cdot10^{-4}/4.55\cdot10^{-4}=1.99$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Union bounds and coding gains are treated in \citet{proakis2007} and \citet{lincostello2004}; capacity limits of constrained inputs in \citet{cover2006}. Chapter~40 closes the volume with the codes that standards actually use.

@@ -43,9 +43,9 @@ Writing batches: 1-6, 7-13, 14-20, 21-27, 28-34, 35-40.
 | 32 | Belief Propagation and Message Passing | Draft |
 | 33 | Polar Codes | Draft |
 | 34 | Successive Cancellation Decoding | Draft |
-| 35 | Successive Cancellation List Decoding | Planned |
-| 36 | Concatenated Codes | Planned |
-| 37 | Interleaving | Planned |
-| 38 | Hybrid Automatic Repeat Request | Planned |
-| 39 | Coding Gain and Error Floors | Planned |
-| 40 | Modern Coding Standards and Applications | Planned |
+| 35 | Successive Cancellation List Decoding | Draft |
+| 36 | Concatenated Codes | Draft |
+| 37 | Interleaving | Draft |
+| 38 | Hybrid Automatic Repeat Request | Draft |
+| 39 | Coding Gain and Error Floors | Draft |
+| 40 | Modern Coding Standards and Applications | Draft |

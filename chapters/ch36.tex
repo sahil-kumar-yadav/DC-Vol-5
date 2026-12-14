@@ -1,0 +1,192 @@
+\chapter{Concatenated Codes}
+\label{ch:concatenated-codes}
+
+\begin{prerequisites}
+Chapter~\ref{ch:reed-solomon-codes} (Reed--Solomon codes), Chapter~\ref{ch:viterbi-algorithm} (Viterbi decoding), and Chapter~\ref{ch:burst-error-correction} (bursts).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Describe an outer code and an inner code and give the rate of the combination.
+    \item Show that the minimum distance of a concatenation is at least the product of the two distances.
+    \item Explain why a Reed--Solomon code is a natural outer code for a convolutional inner code.
+    \item Read a simulation that compares a concatenated code with its inner code alone, and judge the gain honestly.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Build a Long Code From Short Ones}
+\label{sec:cx-motivation}
+
+\paragraph{The problem it solves.} A long code with a large minimum distance is hard to decode directly. Forney (1966; reference not in our bibliography yet) proposed building one from two short codes, each decodable by a simple algorithm. The \emph{inner} code works next to the channel and sees the raw noise. The \emph{outer} code sees the inner decoder's output and cleans up what is left. The probability of a block error falls much faster with complexity than for either code alone.
+
+\paragraph{Terms.} The \emph{outer} code is applied first at the transmitter and decoded last. The \emph{inner} code is applied last at the transmitter and decoded first. A \emph{symbol} here is a group of bits that the outer code treats as one letter (for Reed--Solomon over $\mathrm{GF}(16)$, $4$ bits).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.85,transform shape,blk/.style={draw,rounded corners,minimum width=19mm,minimum height=9mm,font=\scriptsize,align=center},>={Stealth}]
+\node[blk] (oe) at (0,0) {outer\\encoder};
+\node[blk] (ie) at (2.7,0) {inner\\encoder};
+\node[blk,fill=gray!15] (ch) at (5.4,0) {channel};
+\node[blk] (id) at (8.1,0) {inner\\decoder};
+\node[blk] (od) at (10.8,0) {outer\\decoder};
+\draw[<-] (oe.west) -- ++(-0.8,0) node[left,font=\scriptsize] {message};
+\draw[->] (oe) -- (ie); \draw[->] (ie) -- (ch); \draw[->] (ch) -- (id); \draw[->] (id) -- (od);
+\draw[->] (od.east) -- ++(0.8,0) node[right,font=\scriptsize] {message};
+\end{tikzpicture}
+\caption{A concatenated code. The inner code protects against the channel noise; the outer code removes the errors the inner decoder leaves. (Between the two decoders a deinterleaver often sits; see Chapter~37.)}
+\label{fig:cx-chain}
+\end{figure}
+
+\section{Rate and Minimum Distance}
+\label{sec:cx-rate}
+
+\paragraph{Rate.} The outer code has rate $R_o$ and the inner code $R_i$; every outer coded bit goes through the inner code once. So
+\[
+  R=R_oR_i.
+\]
+\emph{Example:} RS$(15,11)$ has $R_o=\tfrac{11}{15}=0.7333$; with the $(7,5)$ convolutional code, $R_i=\tfrac12$ and $R=0.3667$ (tail ignored).
+
+\paragraph{Distance (for symbol-wise inner coding).} Suppose each outer symbol of $m$ bits is encoded separately by an inner block code $(n_i,m)$ with minimum distance $d_i$. A nonzero outer codeword has at least $d_o$ nonzero symbols. Each nonzero symbol becomes a nonzero inner codeword, which has at least $d_i$ ones. So the concatenated word has weight at least
+\begin{equation}
+  d\ \ge\ d_o\,d_i.
+  \label{eq:cx-dist}
+\end{equation}
+\emph{Numerical example:} outer RS$(15,11)$ over $\mathrm{GF}(16)$ ($d_o=5$) and inner Hamming $(7,4)$ ($d_i=3$): each $4$-bit symbol becomes $7$ bits, so the code has $n=15\cdot7=105$ bits, $k=11\cdot4=44$ bits, rate $44/105=0.419$, and $d\ge15$. The two components are short and each decodes with a table or a small algorithm.
+
+\begin{sanitycheck}
+The rate is consistent: $R_oR_i=\tfrac{11}{15}\cdot\tfrac47=\tfrac{44}{105}$ \emph{(agrees)}. Limiting case: if there is no inner code ($d_i=1$, each symbol sent as itself), \eqref{eq:cx-dist} gives $d\ge d_o$, the distance of the outer code alone \emph{(agrees)}.
+\end{sanitycheck}
+
+\section{Why Reed--Solomon Outside a Convolutional Code}
+\label{sec:cx-rs}
+
+A Viterbi decoder makes \emph{error events}: it follows a wrong path for some stages and then rejoins the right one (Chapter~\ref{ch:viterbi-algorithm}). All the bits on the wrong stretch may be wrong, so the errors at the output come in bursts. Cut into $4$-bit symbols, a burst of up to $5$ or $6$ bits touches only $2$ symbols; Reed--Solomon, which counts symbol errors and not bit errors (Chapter~\ref{ch:reed-solomon-codes}), corrects exactly that kind of damage. This is why the classical pairing is an RS outer code with a convolutional inner code.
+
+\section{A Simulation: Is It Worth It?}
+\label{sec:cx-sim}
+
+The lab uses the outer RS$(15,11)$ ($11$ symbols $=44$ message bits, $t=2$) and the inner $(7,5)$ code with the soft Viterbi decoder; a block is $60$ RS bits plus $2$ tail bits, $124$ channel bits. It compares:
+\begin{itemize}
+    \item \textbf{conv alone}: the same $44$ message bits encoded by the $(7,5)$ code only ($92$ channel bits, rate $0.478$);
+    \item \textbf{concatenated}: rate $44/124=0.355$.
+\end{itemize}
+$E_b/N_0$ for each scheme uses \emph{its own} rate, so the comparison charges the concatenated code for its extra redundancy. A frame error means the $44$ message bits are not all right. $6000$ blocks per row:
+\begin{center}
+\small
+\begin{tabular}{ccccc}
+\toprule
+$E_b/N_0$ & conv alone & concatenated & RS declared failure & concatenated, same channel noise\\\midrule
+$4$ dB & $118$ & $114$ & $79$ & $1$\\
+$5$ dB & $28$ & $12$ & $8$ & $0$\\
+$6$ dB & $3$ & $1$ & $0$ & $0$\\
+$7$ dB & $0$ & $0$ & $0$ & $0$\\\bottomrule
+\end{tabular}
+\end{center}
+The last column uses the same noise variance as the inner-only scheme, i.e.\ the same signal-to-noise ratio per channel bit; its errors are far fewer. The inner decoder's output, cut into $15$ four-bit symbols, had this many symbols wrong (blocks with $0/1/2/3{+}$ wrong symbols, $E_b/N_0=4$ dB): $5049/549/281/121$. Of the $951$ blocks that had any symbol wrong, $549+281=830$ ($87\%$) had at most $2$ wrong symbols and were repaired by the outer code.
+
+\paragraph{Reading the table honestly.}
+\begin{itemize}
+    \item \emph{Per channel use} the concatenated code is much stronger: almost no errors in the last column.
+    \item \emph{Per energy per message bit} (the middle columns), the gain at $4$ dB is nil and it appears only at $5$ and $6$ dB, where the counts are small ($28$ against $12$; $3$ against $1$). The reason is the price: $27\%$ of the channel bits are spent on the outer code's parity (rate $0.355$ instead of $0.478$), which costs about $1.3$ dB ($10\log_{10}(0.478/0.355)=1.3$) of the energy budget.
+    \item In the classical deep-space pairing the outer code is RS$(255,223)$, with only $1-223/255=12.5\%$ overhead; its rate with a rate-$\tfrac12$ inner code is $223/255\cdot\tfrac12=0.437$ (code parameters from memory; the lab prints this rate). A longer outer code is cheaper per error corrected, so a short RS$(15,11)$ shows the principle but not the best case.
+\end{itemize}
+Of the $114$ message errors at $4$ dB, $79$ were blocks where the RS decoder noticed it could not decode, and the rest $(35)$ were \emph{miscorrections}, where the received word was within distance $2$ of a wrong codeword. (A block with all its extra wrong symbols in the $4$ parity symbols still delivers the right message; this is why $114<121$.)
+
+\begin{keyresult}
+\textbf{Concatenation.} Rate $R=R_oR_i$; for symbol-wise inner coding $d\ge d_od_i$. Inner code against the channel, outer code against the inner decoder's bursts. The net gain depends on the rate lost to the outer code.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Comparing at the same channel noise.} The last column of the table is unfair to the inner-only scheme: the concatenated code spends more bits. A fair comparison fixes the energy per \emph{message} bit, and then the gain can nearly vanish for a small outer code.
+\end{commonmistake}
+
+\begin{intuition}
+The inner code is the first sieve and does the bulk of the work; the outer code is a fine sieve that catches the few errors that fall through, in clumps that it is built to handle.
+\end{intuition}
+
+\begin{chemlens}
+Two purification stages in series (a crude column, then recrystallisation): the second stage only needs to handle the specific impurities the first stage lets through. Where the analogy fails: the second stage here costs yield (rate) on \emph{every} batch, whether or not the first stage made mistakes.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} The pairing of a Reed--Solomon outer code with a convolutional inner code was the standard for deep-space links for decades (Chapter~40). Modern standards usually use a short algebraic or CRC outer code behind a capacity-approaching inner code (for example BCH behind LDPC in digital satellite broadcasting). Chapter~35 used a CRC in the same way.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:cx-lab}
+
+\lstinputlisting[caption={RS$(15,11)$ outer code and $(7,5)$ soft-Viterbi inner code: rates and simulation.},label={lst:cx-lab}]{code/ch36_concatenated.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+outer RS(15,11): rate 11/15 = 0.7333 ; inner (7,5): rate 1/2
+block: 11 symbols = 44 message bits -> RS 60 bits -> conv. code 2 x (60 + 2 tail) = 124 bits
+overall rate = 44/124 = 0.3548 ; inner code alone on the same 44 bits: 44/92 = 0.4783
+simulation, 6000 blocks per point, seed 36, soft Viterbi inner decoder, Eb/N0 uses each scheme's own rate
+ Eb/N0   conv alone        concatenated          (frame = 44 message bits; last column: same channel noise as conv alone)
+          frame errors    frame errors   RS failed   inner output: frames with 0 / 1 / 2 / 3+ wrong symbols   same-noise errors
+  4.0 dB      118           114           79       5049 / 549 / 281 / 121        1
+  5.0 dB       28            12            8       5732 / 179 / 77 / 12        0
+  6.0 dB        3             1            0       5945 / 42 / 12 / 1        0
+  7.0 dB        0             0            0       5991 / 9 / 0 / 0        0
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Rate multiplies: $R=R_oR_i$; distance (symbol-wise inner code): $d\ge d_od_i$.
+    \item Viterbi errors come in bursts, which a symbol-oriented outer code such as RS repairs.
+    \item In the lab $87\%$ of the blocks with wrong symbols at $4$ dB had $\le2$ and were repaired.
+    \item Fair comparisons charge the outer code its rate; the gain of a short outer code is then small.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Rate and length of RS$(15,11)$ followed (symbol-wise) by Hamming $(7,4)$.
+
+\exercise[Calculation] A concatenation has outer $d_o=9$ and inner $d_i=4$. What does~\eqref{eq:cx-dist} guarantee?
+
+\exercise[Calculation] The rate of RS$(255,223)$ followed by a rate-$\tfrac12$ code.
+
+\exercise[Calculation] How much extra energy per bit is needed to pay for a rate drop from $0.478$ to $0.355$, at equal channel noise per coded bit?
+
+\exercise[Calculation] How many symbols can RS$(15,11)$ correct, and what fraction of $951$ affected blocks was within this limit in the $4$ dB row?
+
+\exercise[Concept] Why does a Viterbi error event suit a symbol-oriented outer code?
+
+\exercise[Concept] Why can the outer decoder ``correct'' to a wrong codeword?
+
+\exercise[Concept] Why must the inner decoder, not the outer, face the raw channel?
+
+\exercise[Concept] Why is the last column of the table not a fair comparison?
+
+\exercise[Lab] How many blocks out of $6000$ were message errors for the concatenated scheme at $5$ dB, and how many for the inner code alone?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{36.1:} $n=15\cdot7=105$, $k=44$, rate $0.419$, $d\ge5\cdot3=15$.
+
+\textbf{36.2:} $d\ge36$.
+
+\textbf{36.3:} $223/255\cdot\tfrac12=0.4373$.
+
+\textbf{36.4:} $10\log_{10}(0.478/0.355)=10\log_{10}1.347=1.29$ dB.
+
+\textbf{36.5:} $t=2$ symbols; $(549+281)/951=830/951=87\%$.
+
+\textbf{36.6:} The wrong path of an error event gives a burst of wrong bits, touching few symbols; the outer code counts symbols, not bits.
+
+\textbf{36.7:} If more than $t$ symbols are wrong, the received word may lie within distance $t$ of another codeword; the decoder then outputs that one with no sign of failure (the lab: $35$ such blocks at $4$ dB).
+
+\textbf{36.8:} The outer decoder works on symbols, after the inner decoder has used the soft channel values; the outer code is designed for the inner decoder's error pattern, not for Gaussian noise.
+
+\textbf{36.9:} It gives the concatenated scheme more channel bits per message bit, so it is at a higher $E_b/N_0$ than the inner-only scheme with the same noise per channel bit.
+
+\textbf{36.10:} $12$ against $28$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Concatenated coding was introduced by Forney (1966); the reference is not in our bibliography. A textbook account is in \citet{lincostello2004}. Chapter~37 explains the interleaver that usually sits between the two codes.

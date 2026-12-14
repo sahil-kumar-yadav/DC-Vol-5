@@ -1,0 +1,224 @@
+\chapter{Successive Cancellation List Decoding}
+\label{ch:successive-cancellation-list-decoding}
+
+\begin{prerequisites}
+Chapter~\ref{ch:successive-cancellation-decoding} (the functions $f$, $g$ and the recursion) and Chapter~\ref{ch:polar-codes} (frozen bits, information set).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Explain why one wrong decision ruins successive cancellation (SC) decoding and what a list does about it.
+    \item Compute the path metric of a candidate and update it leaf by leaf.
+    \item Run list decoding by hand on a code of length $4$.
+    \item Explain why a cyclic redundancy check (CRC) is added and how it chooses from the list.
+    \item Read the lab results and say what a longer list buys and what it does not.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Do Not Bet on One Decision}
+\label{sec:sl-motivation}
+
+\paragraph{The problem it solves.} The SC decoder of Chapter~\ref{ch:successive-cancellation-decoding} makes each decision once. A bit whose LLR is small is almost a coin toss, and a wrong choice there poisons all later $g$ steps. The remedy (Tal and Vardy, 2011; reference not in our bibliography yet) is the one already met in sequential decoding (Chapter~\ref{ch:sequential-decoding}): do not choose. At every information bit keep \emph{both} values, and keep the $L$ most likely partial words (the \emph{list}). The right word is often among them even when it is not the single best.
+
+\paragraph{Terms.} A \emph{path} is a partial decision $\hat u_0,\dots,\hat u_i$. The \emph{list size} $L$ is the number of paths kept. The \emph{path metric} $\mathrm{PM}$ scores a path; smaller means more likely. A \emph{CRC} is a short check pattern appended to the message (Chapter~\ref{ch:cyclic-codes}); here it is used to recognise the transmitted word among the survivors.
+
+\section{The Path Metric}
+\label{sec:sl-metric}
+
+\paragraph{Derivation.} At a leaf with LLR $\lambda=\ln P(u_i=0)/P(u_i=1)$ (given the channel output and the earlier decisions of that path) we have $P(u_i=0)=e^{\lambda}/(1+e^{\lambda})$ and $P(u_i=1)=1/(1+e^{\lambda})$. The negative logarithm of the probability of the decision $\hat u$ is therefore
+\begin{equation}
+  \ln\!\bigl(1+e^{-(1-2\hat u)\lambda}\bigr).
+  \label{eq:sl-pen}
+\end{equation}
+Check: for $\hat u=0$ it is $\ln(1+e^{-\lambda})$, and for $\hat u=1$ it is $\ln(1+e^{\lambda})$. Probabilities of successive decisions multiply, so their negative logarithms add:
+\[
+  \mathrm{PM}_i=\mathrm{PM}_{i-1}+\ln\!\bigl(1+e^{-(1-2\hat u_i)\lambda_i}\bigr),\qquad \mathrm{PM}_{-1}=0.
+\]
+The same rule is applied to frozen leaves, where the decision is forced to $0$: a path is charged if the LLR contradicts it. That this ranks paths by their likelihood given the channel output is the standard result of list decoding of polar codes; we quote it without proof.
+
+\paragraph{Numerical examples.} For $\lambda=+3$: $\hat u=0$ costs $\ln(1+e^{-3})=0.049$ and $\hat u=1$ costs $\ln(1+e^{3})=3.049$. For $\lambda=0$ both cost $\ln2=0.693$: no information, no preference. A decision that agrees with a confident LLR is nearly free; one that contradicts it is expensive.
+
+\section{The Algorithm}
+\label{sec:sl-algorithm}
+
+\begin{enumerate}
+    \item Start with one empty path, $\mathrm{PM}=0$.
+    \item At leaf $i$, for every path compute the leaf LLR $\lambda_i$ with the SC functions $f$ and $g$ \emph{using that path's own earlier decisions}.
+    \item If $i$ is frozen, extend every path with $0$. If $i$ is an information bit, extend every path with both $0$ and $1$ (the number of paths doubles).
+    \item Update the metrics by~\eqref{eq:sl-pen}. If there are more than $L$ paths, keep the $L$ with the smallest $\mathrm{PM}$.
+    \item After the last leaf, output the best path, or (with a CRC) the best path that passes the check.
+\end{enumerate}
+\paragraph{Cost.} A careful implementation shares the intermediate LLR arrays between paths and costs about $L\,N\log_2N$ operations (quoted without proof); the lab of this chapter recomputes each leaf LLR from scratch and is slower, but gives the same decisions. With $L=1$ the algorithm is exactly SC decoding.
+
+\section{A Hand Example, \texorpdfstring{$N=4$}{N=4}}
+\label{sec:sl-hand}
+
+Use the code of Chapter~\ref{ch:successive-cancellation-decoding}: $N=4$, information set $\{2,3\}$. The lab searched random noise (seed $35$) for a case where SC fails but a list of $2$ contains the sent word. The sent message is $\mathbf u=0001$ ($u_2=0$, $u_3=1$), codeword $\mathbf x=1111$. The channel LLRs are
+\[
+  L=(+0.4,\,-1.9,\,-0.1,\,-0.7),
+\]
+so the hard decisions are $0111$ (one error, in the first bit). SC decides $\hat{\mathbf u}=0011$: wrong in $u_2$.
+
+\paragraph{Leaf $u_0$ (frozen).} First $f(0.4,-0.1)=-0.0197$ and $f(-1.9,-0.7)=0.5084$; then
+\[
+  \lambda_0=f(-0.0197,\,0.5084)=-0.0049 .
+\]
+Deciding $0$ costs $\ln(1+e^{-\lambda_0})=0.696$, so $\mathrm{PM}(0)=0.696$.
+
+\paragraph{Leaf $u_1$ (frozen).} With $u_0=0$: $\lambda_1=g(-0.0197,0.5084,0)=0.4887$. Cost of $0$: $\ln(1+e^{-0.4887})=0.478$. $\mathrm{PM}(00)=1.174$.
+
+\paragraph{Leaf $u_2$ (information).} With $\mathbf w=\mathrm{enc}(00)=00$ the right-half LLRs are $g(L_0,L_2,0)=0.3$ and $g(L_1,L_3,0)=-2.6$, and $\lambda_2=f(0.3,-2.6)=-0.258$. Both values are kept: $u_2=1$ costs $\ln(1+e^{-0.258})=0.572$, giving $1.746$; $u_2=0$ costs $\ln(1+e^{0.258})=0.830$, giving $2.004$. List: $001$ ($1.746$) and $000$ ($2.004$).
+
+\paragraph{Leaf $u_3$ (information).} For the path $001$: $\lambda_3=g(0.3,-2.6,1)=-2.6-0.3=-2.9$; so $\hat u_3=1$ costs $0.054$ ($\mathrm{PM}=1.800$) and $\hat u_3=0$ costs $2.954$ ($4.700$). For the path $000$: $\lambda_3=g(0.3,-2.6,0)=-2.3$; $\hat u_3=1$ costs $0.095$ ($2.100$), $\hat u_3=0$ costs $2.395$ ($4.400$). Four candidates, two survive.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[nd/.style={draw,rounded corners,font=\scriptsize,inner sep=2pt,minimum height=5mm},dead/.style={nd,red!70!black,dashed},xscale=1.0]
+\node[nd] (r) at (0,0) {start};
+\node[nd] (a) at (2.2,0) {$0$\,: 0.696};
+\node[nd] (b) at (4.7,0) {$00$\,: 1.174};
+\node[nd] (c1) at (7.4,0.9) {$001$\,: 1.746};
+\node[nd] (c0) at (7.4,-0.9) {$000$\,: 2.004};
+\node[nd] (d11) at (10.6,1.5) {$0011$\,: 1.800};
+\node[dead] (d10) at (10.6,0.5) {$0010$\,: 4.700};
+\node[nd] (d01) at (10.6,-0.5) {$0001$\,: 2.100};
+\node[dead] (d00) at (10.6,-1.5) {$0000$\,: 4.400};
+\draw[->] (r) -- (a); \draw[->] (a) -- (b);
+\draw[->] (b) -- node[above,font=\tiny] {$u_2{=}1$} (c1);
+\draw[->] (b) -- node[below,font=\tiny] {$u_2{=}0$} (c0);
+\draw[->] (c1) -- (d11); \draw[->,red!70!black,dashed] (c1) -- (d10);
+\draw[->] (c0) -- (d01); \draw[->,red!70!black,dashed] (c0) -- (d00);
+\node[font=\scriptsize,above=2mm of a] {$u_0$ frozen};
+\node[font=\scriptsize,above=2mm of b] {$u_1$ frozen};
+\node[font=\scriptsize] at (7.4,2.0) {$u_2$};
+\node[font=\scriptsize] at (10.6,2.3) {$u_3$};
+\end{tikzpicture}
+\caption{List decoding of the $N=4$ example with list size $2$. Boxes show the path and its metric; dashed red paths are dropped. The sent word $0001$ survives (metric $2.100$) next to the SC answer $0011$ ($1.800$).}
+\label{fig:sl-tree}
+\end{figure}
+
+The final list is $0011$ (PM $1.800$) and $0001$ (PM $2.100$). The sent word is on the list, but it is \emph{not} the best: its relative likelihood is $e^{-(2.100-1.800)}=0.74$, three quarters of the best path's. By channel evidence alone the decoder cannot tell the two apart. A list is only half the solution; the other half is a way of choosing from it.
+
+\begin{sanitycheck}
+Add the four penalties along the SC path by hand: $0.696+0.478+0.572+0.054=1.800$ \emph{(agrees with the table)}; and along the sent path $0001$: $0.696+0.478+0.830+0.095=2.099$, which the table shows as $2.100$ (rounding). The penalties that contradict a confident LLR ($2.954$ and $2.395$ at $u_3$) are large, as they should be.
+\end{sanitycheck}
+
+\section{CRC-Aided List Decoding}
+\label{sec:sl-crc}
+
+Append an $8$-bit CRC to the message before encoding (the CRC bits occupy some of the information positions). At the end of decoding the receiver walks down the list in order of metric and outputs the first path whose message part passes the CRC. A wrong path passes by chance with probability about $2^{-8}=1/256$ (a standard property of an $8$-bit check, not proved here), so a list of $8$ contains a false positive with probability of at most about $7/256\approx3\%$, but usually the right word is the only candidate that passes.
+
+\paragraph{Lab.} $N=64$, $K=32$ (rate $\tfrac12$), the information set from the BEC design of Chapter~\ref{ch:polar-codes}. The $K=32$ information positions carry $24$ message bits and $8$ CRC bits, so the comparison is at equal rate; $E_b/N_0$ is computed with rate $\tfrac12$. Frame errors out of $300$ blocks:
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+$E_b/N_0$ & SC ($L=1$) & $L=4$ & $L=8$ & $L=8$ with CRC\\\midrule
+$2$ dB & $31$ & $18$ & $18$ & $2$\\
+$3$ dB & $10$ & $6$ & $6$ & $0$\\\bottomrule
+\end{tabular}
+\end{center}
+Three observations. First, a list of $4$ already removes about $40\%$ of the frame errors of SC. Second, going from $4$ to $8$ gave nothing more in this small run; the extra paths did not contain a better word. Third, the CRC makes the largest difference ($31\to2$ at $2$ dB), because it turns a list that contains the right word into a decoder that outputs it. With only $300$ frames per point the small counts ($2$ and $0$) are not precise.
+
+\begin{keyresult}
+\textbf{SC list decoding.} Keep the $L$ paths with the smallest metric $\mathrm{PM}=\sum\ln(1+e^{-(1-2\hat u_i)\lambda_i})$; frozen leaves are extended with $0$ only. With a CRC inside the message, output the best path that passes it. $L=1$ is plain SC.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Forgetting that a list cannot beat maximum likelihood.} If the transmitted word is not the most likely word given the channel output, even an infinite list with metric-only selection returns the wrong word. In the example above the right word is $26\%$ less likely than the chosen one; only the CRC (side information) can recover it.
+\end{commonmistake}
+
+\begin{intuition}
+SC is a detective who must name a suspect at each clue and can never revise. List decoding lets the detective follow several suspects in parallel and drop the least plausible ones as clues arrive. The CRC is the final alibi check.
+\end{intuition}
+
+\begin{chemlens}
+This is like running a few parallel reactions at slightly different conditions and discarding those whose yield is falling behind, then confirming the survivors with an assay. Where the analogy fails: here the ``assay'' (the CRC) costs rate on every block, and it can pass a wrong candidate by chance.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} CRC-aided list decoding is the usual way polar codes are decoded in practice, including for the control channels of fifth-generation mobile systems (Chapter~40); the list size is a design choice that trades error rate against decoder complexity. Hardware details are not covered here.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:sl-lab}
+
+\lstinputlisting[caption={SC list decoding with the path metric: the $N=4$ example and a CRC-aided simulation for $N=64$.},label={lst:sl-lab}]{code/ch35_list_decoding.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+N = 4, information set {2,3}; sent u = 0001  codeword x = 1111
+channel LLRs: +0.4 -1.9 -0.1 -0.7   hard decisions: 0111
+SC decoder (list size 1) decides u = 0011  -> wrong
+list decoder, list size 2: path metric PM = sum of ln(1 + exp(-(1-2u)L)); smaller is better
+  leaf u_0 (frozen): candidates 0:0.696  | kept 0
+  leaf u_1 (frozen): candidates 00:1.174  | kept 00
+  leaf u_2 (info  ): candidates 001:1.746  000:2.004  | kept 001 000
+  leaf u_3 (info  ): candidates 0011:1.800  0001:2.100  0000:4.400  0010:4.700  | kept 0011 0001
+final list: 0011 (PM 1.800)  0001 (PM 2.100) -> the sent word 0001 is on the list
+simulation: N = 64, K = 32 = 24 message bits + 8 CRC bits, information set from BEC(0.5) design
+  Eb/N0 is computed with rate 1/2 (the CRC counts as part of the message); 300 frames per point, seed 3535
+  decoders: SC (list 1), list 4 and list 8 taking the best metric, list 8 taking the best CRC-valid path
+ Eb/N0     SC     list 4   list 8   list 8 + CRC     (frame errors out of 300)
+  2.0 dB     31      18       18          2
+  3.0 dB     10       6        6          0
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item A list keeps the $L$ best partial words instead of one; $L=1$ is SC.
+    \item Path metric: add $\ln(1+e^{-(1-2\hat u)\lambda})$ at every leaf; smaller is better.
+    \item The right word is often on the list without being the best; a CRC picks it.
+    \item In the lab the CRC helped far more than going from $L=4$ to $L=8$.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Compute the penalty of deciding $\hat u=0$ and $\hat u=1$ when $\lambda=+3$.
+
+\exercise[Calculation] Same for $\lambda=-0.7$.
+
+\exercise[Calculation] A list of size $4$ meets an information leaf. How many candidates are there before pruning, and how many survive?
+
+\exercise[Calculation] With $32$ information bits and no pruning, how many paths would a list decoder need to keep?
+
+\exercise[Calculation] In the $N=4$ example, find the relative likelihood of $0001$ compared with $0011$ from the metrics.
+
+\exercise[Calculation] The $8$-bit CRC passes a random wrong word with probability about $1/256$. Estimate the chance that a list of $8$ contains at least one wrong word that passes, if the $7$ other paths are all wrong.
+
+\exercise[Concept] Why does the path metric also charge frozen leaves?
+
+\exercise[Concept] Why did $L=8$ give no gain over $L=4$ in the lab?
+
+\exercise[Concept] The CRC bits occupy information positions. What does this cost, and how does the lab keep the comparison fair?
+
+\exercise[Lab] By what percentage do the frame errors fall from SC to $L=4$ at $2$ dB, and from SC to $L=8$ with CRC?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{35.1:} $\hat u=0$: $\ln(1+e^{-3})=0.049$; $\hat u=1$: $\ln(1+e^{3})=3.049$.
+
+\textbf{35.2:} $\hat u=0$: $\ln(1+e^{0.7})=1.103$; $\hat u=1$: $\ln(1+e^{-0.7})=0.403$ (the LLR points to $1$).
+
+\textbf{35.3:} $2\times4=8$ candidates; $4$ survive.
+
+\textbf{35.4:} $2^{32}\approx4.3\times10^{9}$.
+
+\textbf{35.5:} $e^{-(2.100-1.800)}=e^{-0.3}=0.741$.
+
+\textbf{35.6:} About $7/256=0.027$ (an upper estimate, using $1-(1-1/256)^7\approx7/256$).
+
+\textbf{35.7:} A frozen leaf is a decision the decoder knows is $0$; an LLR that says otherwise is evidence against the whole path, so the path should pay for it.
+
+\textbf{35.8:} In this small run the correct word was either already in the best $4$ or not in the best $8$ either (an ML error); more paths cannot help in the second case.
+
+\textbf{35.9:} The CRC takes $8$ of the $32$ information positions, so only $24$ are message bits: the rate of the message is $24/64$, not $\tfrac12$. In the lab all four decoders use the same code (the same $32$ positions, CRC included), so the columns are directly comparable; the cost of the CRC shows only if one compares with a code that uses all $32$ positions for message.
+
+\textbf{35.10:} $(31-18)/31=42\%$; $(31-2)/31=94\%$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+List decoding of polar codes is due to Tal and Vardy (2011), and the CRC-aided variant to later work; neither reference is in the bibliography yet. A general treatment of decoding with side information is in \citet{lincostello2004}. Chapter~36 turns from decoders to ways of combining codes.

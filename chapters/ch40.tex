@@ -1,0 +1,217 @@
+\chapter{Modern Coding Standards and Applications}
+\label{ch:modern-coding-standards-and-applications}
+
+\begin{prerequisites}
+This chapter draws on the whole volume; most directly Chapters~\ref{ch:concatenated-codes} to~\ref{ch:coding-gain-and-error-floors} (concatenation, interleaving, HARQ, coding gain and floors).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Say which code family each of several well-known systems uses and why it fits.
+    \item Explain rate matching by puncturing and read the cost of it from a simulation.
+    \item Compute rates and block sizes of the cases in this chapter from their parameters.
+    \item Use a short list of questions to choose a code family for a new requirement.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: From Codes to Systems}
+\label{sec:ms-motivation}
+
+\paragraph{The problem it solves.} Thirty-nine chapters have given tools. A system designer does not ask ``which code is best?'' but ``which code fits this link?'': the block length, the rate flexibility, the delay allowed, the decoder cost, the error rate required. This chapter looks at how a few widely used systems answered, and shows one technique they all rely on: \emph{rate matching}.
+
+\paragraph{A caution about facts.} Standards are long and change. The statements below were checked in December 2026 against secondary descriptions (the technical specifications are not reproduced here); parameters that matter to the argument are marked, and values that were not checked are not given. Anyone designing to a standard must read the standard itself.
+
+\section{Four Cases}
+\label{sec:ms-cases}
+
+\paragraph{Deep-space telemetry.} The space-data standard of the Consultative Committee for Space Data Systems (CCSDS) defines a basic convolutional code of rate $\tfrac12$ and constraint length $7$ with generators $1111001$ ($171$ octal) and $1011011$ ($133$ octal), a Reed--Solomon code $(255,223)$, and their concatenation; later issues add turbo and LDPC options. The convolutional code is the one used in the lab of Chapter~\ref{ch:sequential-decoding} ($K=7$) and is the longer cousin of our $(7,5)$ code. The concatenation (Chapter~\ref{ch:concatenated-codes}) has rate $\tfrac{223}{255}\cdot\tfrac12=0.437$; the Reed--Solomon overhead is only $\tfrac{32}{255}=12.5\%$ and $t=16$ symbols per block. The standard recommends soft decisions with at least three bits of quantisation at the decoder (Chapter~\ref{ch:viterbi-algorithm}). Why this fits: power is the scarce resource, delay is not.
+
+\paragraph{Satellite broadcasting (DVB-S2).} The second-generation digital satellite broadcasting standard concatenates a long LDPC code with an outer BCH code. The LDPC frames are $64\,800$ bits (normal) or $16\,200$ bits (short); the code rates run from $\tfrac14$ to $\tfrac{9}{10}$. The outer BCH code is there to remove the error floor of the LDPC code (Chapter~\ref{ch:coding-gain-and-error-floors}); the system is described as operating about $0.7$ to $1$ dB from the Shannon limit. For the rate $\tfrac25$ code, the parameters published in a patent text describing the standard are $n_{\mathrm{LDPC}}=64\,800$, $k_{\mathrm{LDPC}}=25\,920$ (so $k/n=\tfrac25$ exactly) and a BCH code that takes $25\,728$ message bits and adds $192$ parity bits to give $25\,920$; the overall rate is $25\,728/64\,800=0.397$ (from that source; verify before relying on it). Why this fits: a broadcast link can use very long blocks and has a very low target error rate.
+
+\paragraph{Mobile data: from convolutional to turbo to LDPC.} Third-generation systems used convolutional codes (constraint length $9$) and a rate-$\tfrac13$ turbo code. The fourth-generation system used a rate-$\tfrac13$ turbo code made of two $8$-state constituent encoders and a structured (quadratic permutation polynomial) interleaver for data, and convolutional codes for control. In the fifth-generation New Radio system the data channels use quasi-cyclic LDPC codes with \emph{two base graphs}: a small matrix is ``lifted'' by a size $Z$ (up to $384$) by replacing each entry by a $Z\times Z$ circulant or zero block; base graph $1$ has $22$ information columns and base graph $2$ has $10$, so the largest information block per code block is $22\cdot384=8448$ and $10\cdot384=3840$ bits. The control information and the broadcast channel use \emph{polar} codes with a CRC (for example, a $24$-bit CRC on downlink control information). Retransmissions use HARQ with incremental redundancy (Chapter~\ref{ch:hybrid-automatic-repeat-request}). Why this fits: data blocks are long and high rates are needed (LDPC, parallel hardware); control messages are short, and CRC-aided list decoding (Chapter~\ref{ch:successive-cancellation-list-decoding}) works well for short blocks.
+
+\paragraph{Where the volume on cellular systems goes further.} The details of how the code blocks are segmented, rate-matched and mapped onto the radio resources belong to the volume on cellular systems.
+
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.38\textwidth}>{\raggedright\arraybackslash}p{0.24\textwidth}}
+\toprule
+system & code & chapters\\\midrule
+deep-space telemetry & convolutional ($K=7$) $+$ RS$(255,223)$; turbo and LDPC options & \ref{ch:convolutional-codes}, \ref{ch:viterbi-algorithm}, \ref{ch:reed-solomon-codes}, \ref{ch:concatenated-codes}\\
+satellite broadcasting (DVB-S2) & LDPC $+$ outer BCH & \ref{ch:ldpc-codes}, \ref{ch:bch-codes}, \ref{ch:coding-gain-and-error-floors}\\
+mobile data, 4G & turbo, rate $\tfrac13$ & \ref{ch:turbo-codes}, \ref{ch:interleaving}\\
+mobile data, 5G & LDPC, two base graphs, HARQ-IR & \ref{ch:ldpc-codes}, \ref{ch:belief-propagation-and-message-passing}, \ref{ch:hybrid-automatic-repeat-request}\\
+mobile control, 5G & polar $+$ CRC & \ref{ch:polar-codes}, \ref{ch:successive-cancellation-decoding}, \ref{ch:successive-cancellation-list-decoding}\\\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{sanitycheck}
+The numbers quoted agree with each other: $22\cdot384=8448$ is the largest information block of base graph $1$ (the figure also appears in public descriptions of the standard), and $25\,920/64\,800=0.4$ is the nominal rate $\tfrac25$ of the DVB-S2 code.
+\end{sanitycheck}
+
+\section{Rate Matching by Puncturing}
+\label{sec:ms-puncture}
+
+A system must send blocks of many sizes at many rates over one channel. Designing a separate code for each is impractical. \emph{Puncturing} leaves out some of the coded bits according to a fixed pattern; the receiver puts a zero (``no information'') in the missing places and runs the \emph{same} decoder for the mother code. With a correlation metric (Chapter~\ref{ch:viterbi-algorithm}) a zero adds nothing to any path metric, so the Viterbi algorithm needs no change.
+
+\paragraph{Patterns.} Applied cyclically to the coded stream $v_1^{(1)}v_2^{(1)}v_1^{(2)}v_2^{(2)}\ldots$ of the $(7,5)$ code ($1$ = sent):
+\begin{center}
+\small
+\begin{tabular}{cccc}
+\toprule
+rate & pattern & sent per period & message bits per period\\\midrule
+$\tfrac12$ & $11$ & $2$ of $2$ & $1$\\
+$\tfrac23$ & $1110$ & $3$ of $4$ & $2$\\
+$\tfrac34$ & $111001$ & $4$ of $6$ & $3$\\\bottomrule
+\end{tabular}
+\end{center}
+These two patterns are ours (chosen for the lab, not taken from a standard); standards tabulate patterns found by search.
+
+\paragraph{The price.} The lab sends $500$ blocks of $200$ bits at each point. $E_b/N_0$ uses the rate of each scheme (message bits per sent bit; the tail is ignored):
+\begin{center}
+\small
+\begin{tabular}{cccc}
+\toprule
+$E_b/N_0$ & rate $\tfrac12$ & rate $\tfrac23$ & rate $\tfrac34$\\\midrule
+$3$ dB & $3.57\cdot10^{-3}$ & $7.80\cdot10^{-3}$ & $1.57\cdot10^{-2}$\\
+$4$ dB & $8.90\cdot10^{-4}$ & $2.03\cdot10^{-3}$ & $3.27\cdot10^{-3}$\\
+$5$ dB & $3.0\cdot10^{-5}$ ($3$ errors) & $2.00\cdot10^{-4}$ ($20$) & $3.50\cdot10^{-4}$ ($35$)\\
+$6$ dB & $2.0\cdot10^{-5}$ ($2$) & $3.0\cdot10^{-5}$ ($3$) & $2.0\cdot10^{-5}$ ($2$)\\\bottomrule
+\end{tabular}
+\end{center}
+Interpolating $\log_{10}$BER linearly between points, the $E_b/N_0$ needed for $10^{-3}$ is $3.92$ dB at rate $\tfrac12$, $4.31$ dB at $\tfrac23$ ($+0.39$ dB) and $4.53$ dB at $\tfrac34$ ($+0.61$ dB). Going from rate $\tfrac12$ to $\tfrac34$ sends $50\%$ more message bits per channel bit for about $0.6$ dB more energy per message bit: puncturing is a cheap way to change rate, but the punctured codes are weaker than good codes designed for that rate. (The counts at $5$ and $6$ dB are small, so the interpolation is rough.)
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=0.8\textwidth,height=6cm,xlabel={$E_b/N_0$ (dB)},ylabel={bit error rate},xmin=2.8,xmax=5.2,ymin=1e-5,ymax=3e-2,grid=both,grid style={gray!25},legend style={font=\scriptsize,at={(0.97,0.97)},anchor=north east}]
+\addplot[thick,blue!70!black,mark=*] coordinates {(3,3.57e-3) (4,8.90e-4) (5,3.0e-5)};
+\addplot[thick,orange!85!black,mark=square*] coordinates {(3,7.80e-3) (4,2.03e-3) (5,2.00e-4)};
+\addplot[thick,red!70!black,mark=triangle*] coordinates {(3,1.57e-2) (4,3.27e-3) (5,3.50e-4)};
+\legend{rate $\frac12$,rate $\frac23$,rate $\frac34$}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{BER of the $(7,5)$ code punctured to rates $\tfrac12$, $\tfrac23$, $\tfrac34$ (soft Viterbi, same decoder). The $6$ dB points ($2$--$3$ errors) are omitted.}
+\label{fig:ms-puncture}
+\end{figure}
+
+\paragraph{The same idea in the standards.} Incremental redundancy (Chapter~\ref{ch:hybrid-automatic-repeat-request}) is puncturing with the left-out bits sent later. Repetition is the opposite direction (send more than the mother codeword holds), used when the allocation is larger than the code block.
+
+\section{Choosing a Code: A Short Checklist}
+\label{sec:ms-choose}
+
+\begin{enumerate}
+    \item \textbf{Block length.} Very short ($\lesssim100$ bits): short block codes, convolutional codes, or polar codes with CRC-aided list decoding. Medium to long: LDPC or turbo.
+    \item \textbf{Latency.} Long blocks and interleavers add delay (Chapter~\ref{ch:interleaving}); streaming convolutional codes have low delay.
+    \item \textbf{Rate flexibility.} Puncturing and repetition on a mother code, or a lifted LDPC family with several rates.
+    \item \textbf{Retransmission available?} Then HARQ and a moderately high first-transmission error rate are acceptable; otherwise design for a very low residual error rate and consider an outer code against floors.
+    \item \textbf{Decoder cost.} Viterbi cost grows as $2^{K-1}$; BP cost grows with the number of edges; SC and list decoding as $N\log_2N$ times the list size.
+    \item \textbf{Target error rate.} Low targets (storage, optical, broadcast) call for attention to the minimum distance and floors (Chapter~\ref{ch:coding-gain-and-error-floors}).
+\end{enumerate}
+
+\begin{keyresult}
+\textbf{Systems.} Deep space: convolutional $+$ RS (rate $0.437$). Satellite broadcast: LDPC $+$ BCH. 4G data: turbo. 5G data: LDPC with two base graphs and HARQ; 5G control: polar $+$ CRC. Rate matching: puncture a mother code; the lab shows about $0.4$ dB (rate $\tfrac23$) and $0.6$ dB (rate $\tfrac34$) of extra $E_b/N_0$ for the $(7,5)$ code at BER $10^{-3}$.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Believing that a code ``is'' the standard.} A standard specifies the encoder, the rate matching, the interleaving, the CRCs and the HARQ rules, and leaves the decoder to the implementer. Performance claims about ``the LDPC code of system X'' depend on the decoder, the iteration count and the quantisation of the soft values, not on the code alone.
+\end{commonmistake}
+
+\begin{intuition}
+No single code wins everywhere. Long blocks with iterative decoding come closest to capacity but cost delay; short blocks cost less delay and pay with distance from capacity. The standards pick the point on this trade-off that suits the link and add the supporting pieces of Chapters~36 to~39 around it.
+\end{intuition}
+
+\begin{chemlens}
+Choosing a code for a system is like choosing a separation method for a sample: a column suits routine work, a different technique suits a trace analyte, and the final protocol combines several steps. Where the analogy fails: the codes in this volume can all be analysed against the same theoretical limit (capacity), which makes the comparison quantitative.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} The descriptions above are of widely deployed systems as of this date. Standards continue to evolve: later issues of the space-data standard add LDPC options, and research on codes for the next generation of mobile systems is active. A later volume goes further into how these codes are used in cellular systems.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:ms-lab}
+
+\lstinputlisting[caption={Puncturing the $(7,5)$ code to rates $\tfrac23$ and $\tfrac34$: patterns, BER, and the cost in $E_b/N_0$; rates of concatenated schemes.},label={lst:ms-lab}]{code/ch40_puncturing.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+mother code (7,5), rate 1/2. Puncturing patterns (1 = sent), applied cyclically to the coded stream:
+  rate 1/2: pattern 11  keeps 2 of every 2 coded bits  -> 1 message bits per 2 sent bits = rate 1/2
+  rate 2/3: pattern 1110  keeps 3 of every 4 coded bits  -> 2 message bits per 3 sent bits = rate 2/3
+  rate 3/4: pattern 111001  keeps 4 of every 6 coded bits  -> 3 message bits per 4 sent bits = rate 3/4
+simulation: 500 blocks of 200 message bits per point (100000 bits), soft Viterbi, seed 40
+  Eb/N0 uses the rate of each scheme (rate = message bits per sent bit, tail bits ignored)
+ Eb/N0     rate 1/2          rate 2/3          rate 3/4
+  3.0 dB   3.57e-03 ( 357)   7.80e-03 ( 780)   1.57e-02 (1572)
+  4.0 dB   8.90e-04 (  89)   2.03e-03 ( 203)   3.27e-03 ( 327)
+  5.0 dB   3.00e-05 (   3)   2.00e-04 (  20)   3.50e-04 (  35)
+  6.0 dB   2.00e-05 (   2)   3.00e-05 (   3)   2.00e-05 (   2)
+Eb/N0 needed for BER 1e-3 (log-linear interpolation between the simulated points) and the cost of puncturing:
+  rate 1/2: 3.92 dB   (+0.00 dB relative to rate 1/2)
+  rate 2/3: 4.31 dB   (+0.39 dB relative to rate 1/2)
+  rate 3/4: 4.53 dB   (+0.61 dB relative to rate 1/2)
+rates of two concatenated schemes (product of the component rates):
+  RS(255,223) with a rate-1/2 convolutional code: 223/255 x 1/2 = 0.4373
+  RS(15,11) with the (7,5) code (Chapter 36, tail ignored): 11/15 x 1/2 = 0.3667
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item Systems combine the tools of this volume: concatenation, interleaving, HARQ, CRC, and a choice of main code.
+    \item Deep space: convolutional $+$ RS; broadcast: LDPC $+$ BCH; 4G data: turbo; 5G data: LDPC; 5G control: polar $+$ CRC.
+    \item Puncturing changes the rate of a mother code with the same decoder, at a cost in $E_b/N_0$.
+    \item Always check the code, the rate matching, the CRC and the decoder together.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] Rate of RS$(255,223)$ followed by a rate-$\tfrac12$ convolutional code.
+
+\exercise[Calculation] Overhead of RS$(255,223)$ and the number of symbol errors it corrects.
+
+\exercise[Calculation] Rate obtained by puncturing the pattern $1110$ and by $111001$; check by counting message bits per period.
+
+\exercise[Calculation] Largest information block of NR base graph $2$ with lifting size $384$.
+
+\exercise[Calculation] Overall rate of the DVB-S2 code with $k_{\mathrm{BCH}}=25\,728$, $n=64\,800$.
+
+\exercise[Calculation] From the table, by what factor is the BER of rate $\tfrac23$ above that of rate $\tfrac12$ at $4$ dB?
+
+\exercise[Concept] Why does DVB-S2 add an outer BCH code behind an LDPC code?
+
+\exercise[Concept] Why are polar codes with a CRC suited to short control messages?
+
+\exercise[Concept] Why does a zero in the depunctured stream leave the Viterbi decoder unchanged?
+
+\exercise[Lab] What extra $E_b/N_0$ does rate $\tfrac34$ need over rate $\tfrac12$ at BER $10^{-3}$ in the lab?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{40.1:} $\tfrac{223}{255}\cdot\tfrac12=0.4373$.
+
+\textbf{40.2:} $255-223=32$ parity symbols, $32/255=12.5\%$; $t=32/2=16$ symbols.
+
+\textbf{40.3:} $1110$: $3$ bits sent per $2$ message bits, rate $\tfrac23$. $111001$: $4$ sent per $3$ message bits, rate $\tfrac34$.
+
+\textbf{40.4:} $10\cdot384=3840$ bits.
+
+\textbf{40.5:} $25\,728/64\,800=0.3970$.
+
+\textbf{40.6:} $2.03\cdot10^{-3}/8.90\cdot10^{-4}=2.28$.
+
+\textbf{40.7:} The LDPC code's residual errors at low error rates are rare low-weight events; a short algebraic code behind it corrects them cheaply.
+
+\textbf{40.8:} Short blocks and CRC-aided list decoding give the near-ML performance the polar code needs, and a CRC doubles as error detection for the control message (Chapter~\ref{ch:successive-cancellation-list-decoding}).
+
+\textbf{40.9:} The correlation metric adds $-y\cdot(1-2b)$ per bit; with $y=0$ the term is $0$ for both values of $b$, so no path is preferred because of it.
+
+\textbf{40.10:} $4.53-3.92=0.61$ dB.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Facts about the standards were taken (December 2026) from the CCSDS recommended standard for telemetry synchronisation and channel coding (CCSDS 131.0-B), from the DVB project's description of DVB-S2 and a patent text listing its parameters, and from secondary descriptions of the 3GPP specifications (TS 36.212 and TS 38.212); the primary documents should be consulted for any design. General background is in \citet{lincostello2004} and \citet{proakis2007}.

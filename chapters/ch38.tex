@@ -1,0 +1,208 @@
+\chapter{Hybrid Automatic Repeat Request}
+\label{ch:hybrid-automatic-repeat-request}
+
+\begin{prerequisites}
+Chapter~\ref{ch:viterbi-algorithm} (soft Viterbi decoding), Chapter~\ref{ch:cyclic-codes} (CRC as a cyclic code), and Chapter~\ref{ch:channel-models} (LLRs, AWGN).
+\end{prerequisites}
+
+\begin{learningobjectives}
+After studying this chapter you should be able to:
+\begin{enumerate}
+    \item Explain how automatic repeat request (ARQ) uses an error-detecting code and feedback.
+    \item Say how hybrid ARQ (HARQ) combines retransmission with error correction.
+    \item Show that adding the received values of two copies doubles the signal-to-noise ratio (Chase combining).
+    \item Describe incremental redundancy and why it adapts the code rate to the channel.
+    \item Read throughput results and know what they leave out.
+\end{enumerate}
+\end{learningobjectives}
+
+\section{Motivation: Pay for Protection Only When Needed}
+\label{sec:ha-motivation}
+
+\paragraph{The problem it solves.} A code designed for the worst channel wastes redundancy when the channel is good; a code designed for the average channel fails when it is bad. If the receiver can tell the transmitter whether a block arrived correctly, the transmitter can send little at first and add more only if needed.
+
+\paragraph{Terms.} \emph{ARQ}: the receiver checks each block with an error-detecting code and sends back an acknowledgement (ACK) or a negative one (NACK); on NACK the block is sent again. A \emph{CRC} (Chapter~\ref{ch:cyclic-codes}) is the usual detecting code. \emph{HARQ}: the blocks are also error-correction coded, and the receiver keeps the failed copies and uses them together with the new one. \emph{Throughput}: message bits delivered correctly per channel bit sent.
+
+\section{Plain ARQ and Its Weakness}
+\label{sec:ha-arq}
+
+With a CRC of $r$ bits, a corrupted block passes the check with probability about $2^{-r}$ (for $r=8$, about $1/256=0.0039$; a standard property of CRC, not proved here). On a good channel plain ARQ is excellent: nearly every block passes at once. On a poor channel almost every copy fails, and discarding failed copies throws away information; the lab's \emph{arq} column does exactly this.
+
+\section{Chase Combining}
+\label{sec:ha-chase}
+
+Send the \emph{same} coded block again and keep the first copy. For BPSK with symbols $\pm1$ and independent noise of variance $\sigma^2$ per sample, the two received values of one coded bit are $y_1=s+n_1$ and $y_2=s+n_2$. Their sum is
+\[
+  y_1+y_2=2s+(n_1+n_2),
+\]
+with signal amplitude $2$ and noise variance $2\sigma^2$ (independent variances add). The signal-to-noise ratio is
+\[
+  \frac{2^2}{2\sigma^2}=2\cdot\frac{1}{\sigma^2},
+\]
+twice that of one copy: $+3.01$ dB. For $m$ copies it grows by the factor $m$. The same follows from LLRs: the channel LLR is $2y/\sigma^2$ per copy, and independent evidence adds (Chapter~\ref{ch:belief-propagation-and-message-passing}): $L=2(y_1+y_2)/\sigma^2$. The decoder simply runs on the accumulated values.
+
+\begin{sanitycheck}
+Four copies add $10\log_{10}4=6.02$ dB, two add $3.01$ dB. A first copy that is decoded correctly needs no second one, so combining costs nothing when it is not used. In the lab at $-3$ dB the Chase scheme needs on average $1.60$ transmissions: most blocks are decided after one or two copies, i.e.\ with at most $3$ dB of gain.
+\end{sanitycheck}
+
+\section{Incremental Redundancy}
+\label{sec:ha-ir}
+
+Retransmitting the same bits wastes the chance to send \emph{new} parity. In incremental redundancy (IR) the transmitter encodes once with a low-rate \emph{mother code} and sends only part of the coded bits at first (puncturing, Chapter~40). If the block fails, it sends bits that were left out; the receiver puts all the received values into the matching positions of the mother codeword (zero for bits not yet received) and decodes again. Each transmission lowers the code rate, so the code adapts to the channel without the transmitter knowing the channel in advance.
+
+In the lab the mother code is the $(7,5)$ code with $24$ message bits and an $8$-bit CRC ($32$ bits plus $2$ tail bits, $68$ coded bits). IR sends $51$ of the $68$ bits first (rate $24/51=0.47$), then the $17$ bits left out, then the whole block twice more (Chase-style repetitions).
+
+\section{A Lab Comparison}
+\label{sec:ha-lab-table}
+
+Four schemes, at most $4$ transmissions per block, $3000$ blocks, soft Viterbi decoder, CRC-8 check, ideal feedback. \emph{plain} sends once; \emph{arq} repeats failed blocks without combining; \emph{chase} combines; \emph{ir} is as above. $E_s/N_0$ is the signal-to-noise ratio per channel bit. Throughput (message bits delivered correctly per channel bit sent):
+\begin{center}
+\small
+\begin{tabular}{rcccc|cc}
+\toprule
+$E_s/N_0$ & plain & arq & chase & IR & chase mean tx & IR mean tx\\\midrule
+$-3$ dB & $0.1578$ & $0.1582$ & $0.2203$ & $0.2277$ & $1.602$ & $2.431$\\
+$-2$ dB & $0.2354$ & $0.2351$ & $0.2632$ & $0.2841$ & $1.340$ & $2.015$\\
+$-1$ dB & $0.3033$ & $0.3030$ & $0.3072$ & $0.3594$ & $1.149$ & $1.579$\\
+$0$ dB & $0.3374$ & $0.3350$ & $0.3372$ & $0.4150$ & $1.047$ & $1.278$\\
+$+1$ dB & $0.3500$ & $0.3500$ & $0.3500$ & $0.4494$ & $1.008$ & $1.117$\\\bottomrule
+\end{tabular}
+\end{center}
+Fraction of blocks that did not end up delivered correctly (including the rare wrong block that passed the CRC), at $-3$ dB: plain $0.5530$, arq $0.0937$, chase $0.0003$, IR $0.0040$; at $-1$ dB: plain $0.1407$, arq, chase and IR $0.0000$, $0.0003$, $0.0000$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\textwidth,height=6cm,xlabel={$E_s/N_0$ (dB)},ylabel={throughput (message bits per channel bit)},xmin=-3.2,xmax=1.2,ymin=0.1,ymax=0.5,grid=both,grid style={gray!25},legend style={font=\scriptsize,at={(0.03,0.97)},anchor=north west}]
+\addplot[thick,black,mark=o] coordinates {(-3,0.1578) (-2,0.2354) (-1,0.3033) (0,0.3374) (1,0.3500)};
+\addplot[thick,blue!60,mark=*] coordinates {(-3,0.1582) (-2,0.2351) (-1,0.3030) (0,0.3350) (1,0.3500)};
+\addplot[thick,orange!85!black,mark=square*] coordinates {(-3,0.2203) (-2,0.2632) (-1,0.3072) (0,0.3372) (1,0.3500)};
+\addplot[thick,green!50!black,mark=triangle*] coordinates {(-3,0.2277) (-2,0.2841) (-1,0.3594) (0,0.4150) (1,0.4494)};
+\legend{plain,arq,chase,IR}
+\end{axis}
+\end{tikzpicture}
+\caption{Throughput of the four schemes. The horizontal limit for the first three is the code rate $24/68=0.353$; IR can exceed it because its first transmission has rate $24/51=0.471$.}
+\label{fig:ha-throughput}
+\end{figure}
+
+\paragraph{Reading the table.}
+\begin{itemize}
+    \item \emph{Chase against arq}: at $-3$ dB combining raises the throughput from $0.158$ to $0.220$ ($+39\%$) and the blocks left undelivered fall from $9.4\%$ to $0.03\%$. At $+1$ dB nothing is gained: the first copy almost always passes.
+    \item \emph{Check of the arithmetic}: for chase at $-3$ dB, $24(1-0.0003)/(68\cdot1.602)=0.220$, as in the table. Throughput is message bits over (channel bits per block $\times$ mean number of transmissions).
+    \item \emph{IR against chase}: IR is best everywhere and its advantage grows with the SNR, $0.4494$ against $0.3500$ at $+1$ dB. This is mostly a rate-adaptation effect: when the channel is good, the first $51$ bits are enough, so a message bit costs $51/24$ channel bits instead of $68/24$. Its maximum possible throughput is $24/51=0.471$, and it reaches $95\%$ of it at $+1$ dB.
+    \item \emph{Caveat}: a fair comparison of IR with Chase would give Chase the same rate-$\tfrac23$ first transmission. The lab compares the schemes as designed here.
+    \item \emph{Undetected errors}: the small nonzero failure fractions ($0.0003$ is one block in $3000$) include blocks that were wrong but passed the $8$-bit CRC. The lab does not separate them from blocks still failing after four transmissions.
+\end{itemize}
+The simulation assumes the ACK/NACK arrives instantly and without error. In real systems the feedback delay forces the transmitter to keep several blocks in flight, and a lost acknowledgement must be handled; neither is modelled here.
+
+\begin{keyresult}
+\textbf{HARQ.} ARQ detects with a CRC and repeats; HARQ also corrects and keeps failed copies. Chase combining adds the received values of identical copies: $m$ copies give $m$ times the SNR. Incremental redundancy sends new parity bits, lowering the rate transmission by transmission. Throughput = message bits delivered $/$ channel bits sent.
+\end{keyresult}
+
+\begin{commonmistake}
+\textbf{Combining decisions instead of soft values.} Taking a majority vote of decoded bits from different copies throws away the reliability information. Adding the received (soft) values, or the LLRs, is what gives the $m$-fold SNR gain.
+\end{commonmistake}
+
+\begin{intuition}
+The first transmission is an optimistic attempt with little redundancy. If the receiver is missing some pieces, it asks for more; and it keeps everything it already has, so no previous effort is wasted.
+\end{intuition}
+
+\begin{chemlens}
+Like adding reagent in portions and checking the conversion after each addition: you stop as soon as the reaction is complete, and what you added earlier still counts. Where the analogy fails: the receiver does not see the amount of conversion directly, only a pass or fail from the CRC, and a CRC can pass wrongly.
+\end{chemlens}
+
+\begin{techstatus}
+\textbf{Status as of December 2026.} HARQ with soft combining is standard in mobile data links; the fifth-generation data channel uses LDPC codes with incremental redundancy, and earlier generations used turbo codes (Chapter~40). Details such as the number of parallel processes and the retransmission timing are standard-specific and are not covered here.
+\end{techstatus}
+
+\section{A Short Computer Lab}
+\label{sec:ha-lab}
+
+\lstinputlisting[caption={Hybrid ARQ with the $(7,5)$ code and a CRC-8: plain, ARQ, Chase combining and incremental redundancy.},label={lst:ha-lab}]{code/ch38_harq.py}
+
+Expected output:
+\begin{lstlisting}[language={},numbers=none,frame=single,basicstyle=\ttfamily\scriptsize]
+block: 24 message + 8 CRC bits -> 68 coded bits; IR sends 51 bits first, then 17, then the full 68 twice
+simulation: 3000 blocks per point, seed 38, at most 4 transmissions
+  throughput = message bits delivered correctly per channel bit sent; fail = blocks not delivered correctly
+ Es/N0   scheme   mean transmissions   fail     throughput
+  -3.0 dB  plain     1.000            0.5530   0.1578
+  -3.0 dB  arq       2.022            0.0937   0.1582
+  -3.0 dB  chase     1.602            0.0003   0.2203
+  -3.0 dB  ir        2.431            0.0040   0.2277
+  -2.0 dB  plain     1.000            0.3330   0.2354
+  -2.0 dB  arq       1.478            0.0153   0.2351
+  -2.0 dB  chase     1.340            0.0003   0.2632
+  -2.0 dB  ir        2.015            0.0013   0.2841
+  -1.0 dB  plain     1.000            0.1407   0.3033
+  -1.0 dB  arq       1.165            0.0000   0.3030
+  -1.0 dB  chase     1.149            0.0003   0.3072
+  -1.0 dB  ir        1.579            0.0000   0.3594
+  +0.0 dB  plain     1.000            0.0440   0.3374
+  +0.0 dB  arq       1.054            0.0000   0.3350
+  +0.0 dB  chase     1.047            0.0000   0.3372
+  +0.0 dB  ir        1.278            0.0003   0.4150
+  +1.0 dB  plain     1.000            0.0083   0.3500
+  +1.0 dB  arq       1.008            0.0000   0.3500
+  +1.0 dB  chase     1.008            0.0000   0.3500
+  +1.0 dB  ir        1.117            0.0003   0.4494
+\end{lstlisting}
+
+\begin{chaptertakeaway}
+\begin{itemize}
+    \item ARQ: CRC detects, NACK triggers a retransmission; HARQ also corrects and keeps old copies.
+    \item Chase: $m$ identical copies add up to $m$ times the SNR ($+3.01$ dB for $2$).
+    \item IR: send the left-out parity next; the rate falls as needed.
+    \item Throughput $=$ message bits $/$ (bits per block $\times$ mean transmissions), counting only correct blocks.
+\end{itemize}
+\end{chaptertakeaway}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+
+\exercise[Warm-up] With a CRC of $8$ bits, what fraction of wrong blocks pass the check, about?
+
+\exercise[Calculation] SNR gain in dB of combining $2$ and $4$ identical copies.
+
+\exercise[Calculation] Use the formula in the text to check the chase throughput at $-2$ dB (mean transmissions $1.340$, failures $0.0003$).
+
+\exercise[Calculation] Code rate of the first IR transmission and after the second, for the lab's block (message bits only).
+
+\exercise[Calculation] What percentage of the IR upper limit $24/51$ does the lab reach at $+1$ dB?
+
+\exercise[Concept] Why does adding received values beat voting between decoded copies?
+
+\exercise[Concept] Why does IR gain more over Chase at high SNR?
+
+\exercise[Concept] What does the simulation ignore about the feedback channel?
+
+\exercise[Concept] Why cannot the CRC be dropped when a strong error-correcting code is used?
+
+\exercise[Lab] By what percentage is the throughput of Chase above plain ARQ at $-3$ dB?
+
+\section*{Answers to Selected Exercises}
+\addcontentsline{toc}{section}{Answers to Selected Exercises}
+
+\textbf{38.1:} About $2^{-8}=1/256\approx0.4\%$.
+
+\textbf{38.2:} $10\log_{10}2=3.01$ dB; $10\log_{10}4=6.02$ dB.
+
+\textbf{38.3:} $24(1-0.0003)/(68\cdot1.340)=23.993/91.12=0.2633$; the table shows $0.2632$.
+
+\textbf{38.4:} $24/51=0.471$ after the first; after the second all $68$ bits have been sent: $24/68=0.353$.
+
+\textbf{38.5:} $0.4494/0.4706=95.5\%$.
+
+\textbf{38.6:} A decoded bit has lost its reliability; a received value keeps it, so a weak copy counts little and a strong one counts much.
+
+\textbf{38.7:} At high SNR the first transmission already succeeds, so what matters is how many bits that first transmission contains: IR sends fewer ($51$ instead of $68$).
+
+\textbf{38.8:} Delay, errors and loss of the ACK/NACK messages, and the cost of the feedback itself.
+
+\textbf{38.9:} The decoder always outputs some codeword and cannot tell whether it is the right one; the CRC supplies that knowledge (and triggers the retransmission).
+
+\textbf{38.10:} $(0.2203-0.1582)/0.1582=39\%$.
+
+\section*{Further Reading}
+\addcontentsline{toc}{section}{Further Reading}
+Hybrid ARQ is treated in \citet{lincostello2004}, and Chase combining and IR in standards-oriented books on mobile systems (not in our bibliography). Chapter~39 asks how to measure the benefit of all these codes in decibels.
